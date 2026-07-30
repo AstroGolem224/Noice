@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+desktop_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+export PYTHONPATH="$desktop_dir${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m noice_desktop.main "$@"

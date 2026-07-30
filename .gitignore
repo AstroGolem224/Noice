@@ -1,0 +1,25 @@
+.gradle/
+.idea/
+**/build/
+local.properties
+*.iml
+*.hprof
+.DS_Store
+.directory
+.pytest_cache/
+**/__pycache__/
+*.py[cod]
+core
+core.*
+backups/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.noice.zip
+
+# Runtime libraries and AI models are downloaded by fetch-ai-models.sh.
+app/src/main/assets/models/de/
+app/src/main/assets/models/en/
+app/libs/*.aar
+.local-models/

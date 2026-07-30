@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Noice</string>
+    <string name="widget_title">Sofortaufnahme</string>
+    <string name="widget_note">🎙 Notiz</string>
+    <string name="widget_dream">☾ Traum</string>
+    <string name="widget_note_description">Normale Aufnahme in Noice starten</string>
+    <string name="widget_dream_description">Traumaufnahme in Noice starten</string>
+    <string name="widget_description">Öffnet Noice sichtbar für eine normale oder Traumaufnahme.</string>
+</resources>

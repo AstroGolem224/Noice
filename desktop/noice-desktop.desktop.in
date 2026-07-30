@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Noice
+GenericName=Sprachnotizen
+Comment=Letzte Noice-Notizen vom Android-Gerät
+Exec=@INSTALL_DIR@/noice-desktop
+Icon=@INSTALL_DIR@/assets/noice-desktop.png
+Terminal=false
+Categories=Utility;
+StartupNotify=true
+StartupWMClass=noice-desktop
