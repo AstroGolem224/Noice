@@ -81,7 +81,7 @@ class MigrationChainTest {
             true,
             NoiceDatabase.MIGRATION_6_7,
         )
-        migrated.query(
+        migrated.execSQL(
             "INSERT INTO entry_revisions(id,entryId,title,transcript,editedAt) " +
                 "VALUES('rev-1','existing','Alt','Alter Text',300)",
         )
