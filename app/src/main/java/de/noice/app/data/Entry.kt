@@ -35,3 +35,18 @@ data class EntryEntity(
     @ColumnInfo(defaultValue = "NULL")
     val archivedAt: Long? = null,
 )
+
+/**
+ * Flüchtiger Aufnahme-Entwurf gegen Prozess-Tod (P27): Der bereits
+ * committete Transkript-Text wird während der Aufnahme segmentweise
+ * persistiert und beim App-Start wieder angeboten. Nicht Teil des Backups.
+ */
+@Entity(tableName = "capture_drafts")
+data class CaptureDraftEntity(
+    @PrimaryKey val id: String = "current",
+    val committedText: String,
+    val language: String,
+    val kind: String,
+    val startedAt: Long,
+    val updatedAt: Long,
+)

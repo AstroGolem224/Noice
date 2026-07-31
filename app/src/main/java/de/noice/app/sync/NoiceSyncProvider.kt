@@ -8,10 +8,7 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.Base64
 import de.noice.app.NoiceApplication
-import de.noice.app.data.EntryKind
-import de.noice.app.data.TaskState
-import de.noice.app.text.TextMarkAnchor
-import de.noice.app.text.TextMarkAnchors
+import de.noice.app.data.SyncUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -27,71 +24,77 @@ class NoiceSyncProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-        if (arg.isNullOrBlank()) return result("unsupported")
         return when (method) {
-            METHOD_UPDATE -> updateEntry(arg)
+            METHOD_UPDATE -> if (arg.isNullOrBlank()) result("unsupported") else updateEntry(arg)
+            METHOD_CHECKPOINT -> checkpoint()
+            METHOD_DBINFO -> dbInfo()
             else -> result("unsupported")
         }
     }
 
+    /**
+     * WAL-Checkpoint, damit der per ADB gezogene tar-Snapshot der
+     * Datenbank konsistent ist (P30). Best effort: Fehler werden als
+     * Status gemeldet, der Desktop fällt dann auf den bisherigen Pfad
+     * zurück.
+     */
+    private fun checkpoint(): Bundle = runCatching {
+        val app = requireNotNull(context).applicationContext as NoiceApplication
+        runBlocking(Dispatchers.IO) {
+            app.database.openHelper.writableDatabase
+                .query("PRAGMA wal_checkpoint(FULL)").close()
+        }
+        result("checkpointed")
+    }.getOrElse { result("error:${it.javaClass.simpleName}") }
+
+    /**
+     * Kompakter Fingerabdruck des Datenbestands (P24): Der Desktop
+     * vergleicht ihn mit dem letzten Stand und überspringt den
+     * Snapshot-Download, wenn nichts geändert wurde.
+     */
+    private fun dbInfo(): Bundle = runCatching {
+        val app = requireNotNull(context).applicationContext as NoiceApplication
+        val fingerprint = runBlocking(Dispatchers.IO) {
+            val db = app.database.openHelper.readableDatabase
+            fun scalar(sql: String): Long = db.query(sql).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getLong(0) else 0L
+            }
+            listOf(
+                scalar("SELECT COUNT(*) FROM entries"),
+                scalar("SELECT IFNULL(MAX(updatedAt), 0) FROM entries"),
+                scalar("SELECT COUNT(*) FROM derived_texts"),
+                scalar("SELECT IFNULL(MAX(createdAt), 0) FROM derived_texts"),
+                scalar("SELECT COUNT(*) FROM workspaces"),
+                scalar("SELECT IFNULL(MAX(updatedAt), 0) FROM workspaces"),
+            ).joinToString("-")
+        }
+        result("ok", fingerprint)
+    }.getOrElse { result("error:${it.javaClass.simpleName}") }
+
     private fun updateEntry(arg: String): Bundle {
         return runCatching {
             val payload = decodePayload(arg)
-            val id = payload.getString("id")
-            val incomingUpdatedAt = payload.getLong("updatedAt")
-            val database = (requireNotNull(context).applicationContext as NoiceApplication).database
-            val dao = database.entryDao()
-            val featureDao = database.featureDao()
-
+            val app = requireNotNull(context).applicationContext as NoiceApplication
             runBlocking(Dispatchers.IO) {
-                val current = dao.getById(id) ?: return@runBlocking "missing"
-                if (incomingUpdatedAt < current.updatedAt) return@runBlocking "stale"
-                val nextTranscript = payload
-                    .optString("transcript", current.transcript)
-                    .take(MAX_TEXT_LENGTH)
-                featureDao.marks(current.id).forEach { mark ->
-                    val resolved = TextMarkAnchors.resolve(
-                        nextTranscript,
-                        TextMarkAnchor(
-                            mark.startOffset,
-                            mark.endOffset,
-                            mark.selectedText,
-                            mark.prefixAnchor,
-                            mark.suffixAnchor,
-                            mark.sourceHash,
-                        ),
-                    )
-                    featureDao.upsertMark(
-                        mark.copy(
-                            startOffset = resolved.startOffset,
-                            endOffset = resolved.endOffset,
-                            status = resolved.status.name,
-                            sourceHash = TextMarkAnchors.sha256(nextTranscript),
-                        ),
-                    )
-                }
-                dao.update(
-                    current.copy(
-                        title = payload.optString("title", current.title).take(MAX_TEXT_LENGTH),
-                        transcript = nextTranscript,
-                        kind = payload.optString("kind")
-                            .takeIf(String::isNotBlank)
-                            ?.let(EntryKind::valueOf)
-                            ?: current.kind,
-                        taskState = payload.optString("taskState")
-                            .takeIf(String::isNotBlank)
-                            ?.let(TaskState::valueOf)
-                            ?: current.taskState,
-                        updatedAt = incomingUpdatedAt,
+                app.entryRepository.applySyncUpdate(
+                    SyncUpdate(
+                        id = payload.getString("id"),
+                        title = payload.optNullableString("title"),
+                        transcript = payload.optNullableString("transcript"),
+                        kind = payload.optNullableString("kind"),
+                        taskState = payload.optNullableString("taskState"),
+                        updatedAt = payload.getLong("updatedAt"),
                     ),
                 )
-                "updated"
             }
         }.fold(
             onSuccess = ::result,
             onFailure = { result("error:${it.javaClass.simpleName}") },
         )
     }
+
+    private fun JSONObject.optNullableString(key: String): String? =
+        if (has(key)) optString(key) else null
 
     private fun decodePayload(arg: String): JSONObject {
         val decoded = Base64.decode(arg, Base64.URL_SAFE or Base64.NO_WRAP)
@@ -130,6 +133,7 @@ class NoiceSyncProvider : ContentProvider() {
     companion object {
         const val AUTHORITY = "de.noice.app.sync"
         const val METHOD_UPDATE = "update"
-        private const val MAX_TEXT_LENGTH = 1_000_000
+        const val METHOD_CHECKPOINT = "checkpoint"
+        const val METHOD_DBINFO = "dbinfo"
     }
 }

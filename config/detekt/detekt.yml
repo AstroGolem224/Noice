@@ -1,0 +1,13 @@
+# Detekt-Konfiguration für Noice (baut auf den Defaults auf).
+# Compose-Funktionen sind per Konvention PascalCase und deklarativ lang –
+# dafür werden die drei Regeln für @Composable deaktiviert (Üblich in
+# Compose-Projekten); Nicht-Compose-Code bleibt vollständig geprüft.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable', 'Test']
+
+complexity:
+  LongParameterList:
+    ignoreAnnotated: ['Composable']
+  LongMethod:
+    ignoreAnnotated: ['Composable']

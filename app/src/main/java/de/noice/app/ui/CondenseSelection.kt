@@ -3,7 +3,7 @@ package de.noice.app.ui
 import de.noice.app.data.EntryEntity
 
 internal object CondenseSelection {
-    const val MAX_ADDITIONAL_SOURCES = 7
+    const val MAX_ADDITIONAL_SOURCES = de.noice.app.Limits.MAX_CLEANUP_ADDITIONAL_SOURCES
 
     fun candidates(base: EntryEntity, entries: List<EntryEntity>): List<EntryEntity> =
         entries.asSequence()

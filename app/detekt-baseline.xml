@@ -1,0 +1,275 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:NoiceBackupArchive.kt$NoiceBackupArchive$it.audioPath.isNotEmpty() || it.durationMs &lt; 0 || it.createdAt &lt; 0 || it.updatedAt &lt; 0</ID>
+    <ID>ComplexCondition:NoiceBackupArchive.kt$NoiceBackupArchive$it.durationMs &lt; 0 || it.createdAt &lt; 0 || it.updatedAt &lt; 0 || it.archivedAt?.let { timestamp -&gt; timestamp &lt; 0 } == true</ID>
+    <ID>ComplexCondition:NoiceBackupArchive.kt$NoiceBackupArchive$it.id !in chatMessageIds || it.role !in setOf("user", "assistant") || it.backend !in setOf("LOCAL", "CLOUD") || it.content.isBlank() || it.content.length &gt; 12_000 || it.provider.isBlank() || it.model.isBlank() || it.createdAt &lt; 0</ID>
+    <ID>ComplexCondition:NoiceBackupArchive.kt$NoiceBackupArchive$path.isBlank() || path.startsWith('/') || '\\' in path || path.split('/').any { it.isEmpty() || it == "." || it == ".." }</ID>
+    <ID>ComplexCondition:SherpaOfflineRecognizerFactory.kt$SherpaOfflineRecognizerFactory$!encoder.isFile || !decoder.isFile || !joiner.isFile || !tokens.isFile</ID>
+    <ID>ComplexCondition:TextMarkAnchors.kt$TextMarkAnchors$sha256(text) == anchor.sourceHash &amp;&amp; anchor.startOffset &gt;= 0 &amp;&amp; anchor.endOffset &lt;= text.length &amp;&amp; text.substring(anchor.startOffset, anchor.endOffset) == anchor.selectedText</ID>
+    <ID>CyclomaticComplexMethod:BackupJson.kt$JsonCodec.Parser$private fun readString(): String</ID>
+    <ID>CyclomaticComplexMethod:HybridSearchEngine.kt$HybridSearchEngine$fun search( query: String, documents: Sequence&lt;SearchDocument&gt;, queryEmbedding: FloatArray? = null, embeddingModelId: String? = null, config: SearchConfig = SearchConfig(), ): SearchResponse</ID>
+    <ID>CyclomaticComplexMethod:NoiceApp.kt$@Composable fun NoiceApp( captureViewModel: CaptureViewModel = viewModel(), entryListViewModel: EntryListViewModel = viewModel(), backupViewModel: BackupViewModel = viewModel(), aiViewModel: AiViewModel = viewModel(), workspaceViewModel: WorkspaceViewModel = viewModel(), noteChatViewModel: NoteChatViewModel = viewModel(), searchViewModel: SearchViewModel = viewModel(), settingsViewModel: SettingsViewModel = viewModel(), initialCaptureKind: EntryKind? = null, onInitialCaptureConsumed: () -&gt; Unit = {}, )</ID>
+    <ID>CyclomaticComplexMethod:NoteChatDialog.kt$@Composable internal fun NoteChatDialog( entry: EntryEntity, messages: List&lt;NoteChatMessageEntity&gt;, state: NoteChatUiState, elapsedMs: Long, cloudConfiguration: CloudAiConfiguration, onAsk: (String, Boolean) -&gt; Unit, onCancel: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onClear: () -&gt; Unit, onDismissError: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:WorkspaceGraphMap.kt$@Composable internal fun WorkspaceGraphMap( nodes: List&lt;IdeaNodeEntity&gt;, edges: List&lt;IdeaEdgeEntity&gt;, )</ID>
+    <ID>CyclomaticComplexMethod:NoiceBackupArchive.kt$NoiceBackupArchive$private fun readZip(input: InputStream): Map&lt;String, ByteArray&gt;</ID>
+    <ID>CyclomaticComplexMethod:NoiceBackupArchive.kt$NoiceBackupArchive$private fun validateDomain(payload: BackupPayload)</ID>
+    <ID>CyclomaticComplexMethod:Recorder.kt$Recorder$@SuppressLint("MissingPermission") suspend fun start( scope: CoroutineScope, language: SpeechLanguage, onUpdate: (TranscriptUpdate) -&gt; Unit, onAudioLevel: (AudioLevel) -&gt; Unit, onFinished: (Result&lt;RecordingResult&gt;) -&gt; Unit, )</ID>
+    <ID>CyclomaticComplexMethod:StrictJson.kt$StrictJson$private fun StringBuilder.appendEncoded(value: Any?)</ID>
+    <ID>CyclomaticComplexMethod:StrictJson.kt$StrictJson.Parser$private fun parseString(): String</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable fun NoiceApp( viewModel: MainViewModel = viewModel(), initialCaptureKind: EntryKind? = null, onInitialCaptureConsumed: () -&gt; Unit = {}, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun AiActionPanel( enabled: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun AiRunStatusBanner( status: AiRunStatus, onCancel: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun CloudAiSettingsDialog( configuration: CloudAiConfiguration, onDismiss: () -&gt; Unit, onSave: (CloudAiProvider, String, String?) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun CollectionScreen( entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun CondenseSourceDialog( base: EntryEntity, entries: List&lt;EntryEntity&gt;, onDismiss: () -&gt; Unit, onConfirm: (List&lt;String&gt;) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun CriterionWeightEditor( node: IdeaNodeEntity, currentWeight: Int?, onSet: (Int?) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun DraftScreen( draft: CaptureDraft, onUpdateTitle: (String) -&gt; Unit, onUpdateTranscript: (String) -&gt; Unit, onUpdateKind: (EntryKind) -&gt; Unit, onSave: () -&gt; Unit, onDiscard: () -&gt; Unit, onApplyFillerCleanup: () -&gt; Unit, onUndoFillerCleanup: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun EditEntryDialog( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onDismiss: () -&gt; Unit, onSave: (String, String) -&gt; Unit, onMark: (String, Int, Int) -&gt; Unit, onDeleteMark: (EntryMarkEntity) -&gt; Unit, aiBusy: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun EntryCard( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun EntryList( title: String, subtitle: String, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, emptyText: String, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun ExportEntryDialog( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, onDismiss: () -&gt; Unit, onExport: (String, String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun FinalizingScreen(state: CaptureState.Finalizing)</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun LanguageSelector( selected: SpeechLanguage, onSelected: (SpeechLanguage) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun LoadingCaptureScreen()</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun NoteChatDialog( entry: EntryEntity, messages: List&lt;NoteChatMessageEntity&gt;, state: NoteChatUiState, elapsedMs: Long, cloudConfiguration: CloudAiConfiguration, onAsk: (String, Boolean) -&gt; Unit, onCancel: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onClear: () -&gt; Unit, onDismissError: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun RecordingScreen( state: CaptureState.Recording, onTogglePause: () -&gt; Unit, onStop: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun SavedAiContentSection( derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun SearchScreen( entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, searchState: SearchUiState, onSearch: (String) -&gt; Unit, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun WorkspaceGraphMap( nodes: List&lt;IdeaNodeEntity&gt;, edges: List&lt;IdeaEdgeEntity&gt;, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@Composable private fun WorkspaceNodeEditor( node: IdeaNodeEntity, canRefine: Boolean, isRefining: Boolean, onAcceptedChange: (Boolean) -&gt; Unit, onSave: (String) -&gt; Unit, onRefine: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun HomeScreen( section: HomeSection, onSectionChange: (HomeSection) -&gt; Unit, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, searchState: SearchUiState, onSearch: (String) -&gt; Unit, selectedLanguage: SpeechLanguage, onLanguageChange: (SpeechLanguage) -&gt; Unit, onCapture: (EntryKind) -&gt; Unit, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, onOpenSettings: () -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceApp.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun SettingsScreen( cloudConfiguration: CloudAiConfiguration, speakerState: SpeakerSettingsState, onBack: () -&gt; Unit, onSaveCloudConfiguration: (CloudAiProvider, String, String?) -&gt; Unit, onSetSpeakerEnabled: (Boolean) -&gt; Unit, onInstallTitaNet: () -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceGlass.kt$@Composable internal fun GlassPane( modifier: Modifier = Modifier, radius: Dp = 24.dp, padding: PaddingValues = PaddingValues(16.dp), elevated: Boolean = false, content: @Composable () -&gt; Unit, )</ID>
+    <ID>FunctionNaming:NoiceGlass.kt$@Composable internal fun NoiceBackdrop( modifier: Modifier = Modifier, content: @Composable BoxScope.() -&gt; Unit, )</ID>
+    <ID>FunctionNaming:Theme.kt$@Composable fun NoiceTheme(content: @Composable () -&gt; Unit)</ID>
+    <ID>LongMethod:AiFeatureCore.kt$AiOutputParser$fun parseDecision(raw: String, sources: List&lt;SourceDocument&gt;): DecisionTree</ID>
+    <ID>LongMethod:AiFeatureService.kt$AiFeatureService$suspend fun decision(entry: EntryEntity): AiFeatureResult</ID>
+    <ID>LongMethod:AiFeatureService.kt$AiFeatureService$suspend fun discussNote( entry: EntryEntity, question: String, cloud: Boolean, cloudConfiguration: CloudAiConfiguration, cloudApiKey: String, ): NoteChatMessageEntity</ID>
+    <ID>LongMethod:HybridSearchEngine.kt$HybridSearchEngine$fun search( query: String, documents: Sequence&lt;SearchDocument&gt;, queryEmbedding: FloatArray? = null, embeddingModelId: String? = null, config: SearchConfig = SearchConfig(), ): SearchResponse</ID>
+    <ID>LongMethod:LocalSemanticSearch.kt$LocalSemanticSearch$suspend fun search(query: String, entries: List&lt;EntryEntity&gt;): SemanticSearchOutcome</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable fun NoiceApp( viewModel: MainViewModel = viewModel(), initialCaptureKind: EntryKind? = null, onInitialCaptureConsumed: () -&gt; Unit = {}, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun AiActionPanel( enabled: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun CloudAiSettingsDialog( configuration: CloudAiConfiguration, onDismiss: () -&gt; Unit, onSave: (CloudAiProvider, String, String?) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun CondenseSourceDialog( base: EntryEntity, entries: List&lt;EntryEntity&gt;, onDismiss: () -&gt; Unit, onConfirm: (List&lt;String&gt;) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun DraftScreen( draft: CaptureDraft, onUpdateTitle: (String) -&gt; Unit, onUpdateTranscript: (String) -&gt; Unit, onUpdateKind: (EntryKind) -&gt; Unit, onSave: () -&gt; Unit, onDiscard: () -&gt; Unit, onApplyFillerCleanup: () -&gt; Unit, onUndoFillerCleanup: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun EditEntryDialog( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onDismiss: () -&gt; Unit, onSave: (String, String) -&gt; Unit, onMark: (String, Int, Int) -&gt; Unit, onDeleteMark: (EntryMarkEntity) -&gt; Unit, aiBusy: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun EntryCard( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun EntryList( title: String, subtitle: String, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, emptyText: String, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun NoteChatDialog( entry: EntryEntity, messages: List&lt;NoteChatMessageEntity&gt;, state: NoteChatUiState, elapsedMs: Long, cloudConfiguration: CloudAiConfiguration, onAsk: (String, Boolean) -&gt; Unit, onCancel: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onClear: () -&gt; Unit, onDismissError: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun RecordingScreen( state: CaptureState.Recording, onTogglePause: () -&gt; Unit, onStop: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun SavedAiContentSection( derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@Composable private fun WorkspaceGraphMap( nodes: List&lt;IdeaNodeEntity&gt;, edges: List&lt;IdeaEdgeEntity&gt;, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun HomeScreen( section: HomeSection, onSectionChange: (HomeSection) -&gt; Unit, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, searchState: SearchUiState, onSearch: (String) -&gt; Unit, selectedLanguage: SpeechLanguage, onLanguageChange: (SpeechLanguage) -&gt; Unit, onCapture: (EntryKind) -&gt; Unit, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, onOpenSettings: () -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceApp.kt$@OptIn(ExperimentalMaterial3Api::class) @Composable private fun SettingsScreen( cloudConfiguration: CloudAiConfiguration, speakerState: SpeakerSettingsState, onBack: () -&gt; Unit, onSaveCloudConfiguration: (CloudAiProvider, String, String?) -&gt; Unit, onSetSpeakerEnabled: (Boolean) -&gt; Unit, onInstallTitaNet: () -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, )</ID>
+    <ID>LongMethod:NoiceBackupArchive.kt$NoiceBackupArchive$fun validate(input: InputStream): ValidatedBackup</ID>
+    <ID>LongMethod:NoiceBackupArchive.kt$NoiceBackupArchive$private fun validateDomain(payload: BackupPayload)</ID>
+    <ID>LongMethod:NoiceBackupArchiveTest.kt$NoiceBackupArchiveTest$private fun samplePayload(): BackupPayload</ID>
+    <ID>LongMethod:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$override fun migrate(db: SupportSQLiteDatabase)</ID>
+    <ID>LongMethod:NoiceGlass.kt$@Composable internal fun NoiceBackdrop( modifier: Modifier = Modifier, content: @Composable BoxScope.() -&gt; Unit, )</ID>
+    <ID>LongMethod:Recorder.kt$Recorder$@SuppressLint("MissingPermission") suspend fun start( scope: CoroutineScope, language: SpeechLanguage, onUpdate: (TranscriptUpdate) -&gt; Unit, onAudioLevel: (AudioLevel) -&gt; Unit, onFinished: (Result&lt;RecordingResult&gt;) -&gt; Unit, )</ID>
+    <ID>LongMethod:WorkspaceInteractions.kt$WorkspaceInteractions$fun mapBrainstormExpansion( workspace: WorkspaceEntity, selectedNode: IdeaNodeEntity, existingNodes: List&lt;IdeaNodeEntity&gt;, existingEdges: List&lt;IdeaEdgeEntity&gt;, expansion: BrainstormExpansion, nodeId: (String) -&gt; String = { UUID.randomUUID().toString() }, edgeId: (Int) -&gt; String = { UUID.randomUUID().toString() }, ): BrainstormExpansionEntities</ID>
+    <ID>LongParameterList:CondenseSelectionTest.kt$CondenseSelectionTest$( id: String, kind: EntryKind, transcript: String, title: String = id, updatedAt: Long = 1, archivedAt: Long? = null, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( cloudConfiguration: CloudAiConfiguration, speakerState: SpeakerSettingsState, onBack: () -&gt; Unit, onSaveCloudConfiguration: (CloudAiProvider, String, String?) -&gt; Unit, onSetSpeakerEnabled: (Boolean) -&gt; Unit, onInstallTitaNet: () -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( draft: CaptureDraft, onUpdateTitle: (String) -&gt; Unit, onUpdateTranscript: (String) -&gt; Unit, onUpdateKind: (EntryKind) -&gt; Unit, onSave: () -&gt; Unit, onDiscard: () -&gt; Unit, onApplyFillerCleanup: () -&gt; Unit, onUndoFillerCleanup: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( enabled: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, searchState: SearchUiState, onSearch: (String) -&gt; Unit, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, derivedTexts: List&lt;DerivedTextEntity&gt;, workspaces: List&lt;WorkspaceEntity&gt;, onDismiss: () -&gt; Unit, onSave: (String, String) -&gt; Unit, onMark: (String, Int, Int) -&gt; Unit, onDeleteMark: (EntryMarkEntity) -&gt; Unit, aiBusy: Boolean, onSummarize: () -&gt; Unit, onSuggestions: () -&gt; Unit, onAskNote: () -&gt; Unit, onBrainstorm: () -&gt; Unit, onDecisionTree: () -&gt; Unit, onCondense: () -&gt; Unit, onOpenDerived: (DerivedTextEntity) -&gt; Unit, onDeleteDerived: (DerivedTextEntity) -&gt; Unit, onOpenWorkspace: (WorkspaceEntity) -&gt; Unit, onDeleteWorkspace: (WorkspaceEntity) -&gt; Unit, onCleanupAction: (DerivedTextEntity, CleanupActionType) -&gt; Unit, onUndoCleanup: (DerivedTextEntity) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( entry: EntryEntity, marks: List&lt;EntryMarkEntity&gt;, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( entry: EntryEntity, messages: List&lt;NoteChatMessageEntity&gt;, state: NoteChatUiState, elapsedMs: Long, cloudConfiguration: CloudAiConfiguration, onAsk: (String, Boolean) -&gt; Unit, onCancel: () -&gt; Unit, onOpenSettings: () -&gt; Unit, onClear: () -&gt; Unit, onDismissError: () -&gt; Unit, onDismiss: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( node: IdeaNodeEntity, canRefine: Boolean, isRefining: Boolean, onAcceptedChange: (Boolean) -&gt; Unit, onSave: (String) -&gt; Unit, onRefine: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( section: HomeSection, onSectionChange: (HomeSection) -&gt; Unit, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, searchState: SearchUiState, onSearch: (String) -&gt; Unit, selectedLanguage: SpeechLanguage, onLanguageChange: (SpeechLanguage) -&gt; Unit, onCapture: (EntryKind) -&gt; Unit, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, onBackupExport: () -&gt; Unit, onBackupImport: () -&gt; Unit, onOpenSettings: () -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoiceApp.kt$( title: String, subtitle: String, entries: List&lt;EntryEntity&gt;, marks: List&lt;EntryMarkEntity&gt;, emptyText: String, onSetKind: (EntryEntity, EntryKind) -&gt; Unit, onToggleDone: (EntryEntity) -&gt; Unit, onDelete: (EntryEntity) -&gt; Unit, onEdit: (EntryEntity) -&gt; Unit, onExport: (EntryEntity) -&gt; Unit, expandedDateSections: List&lt;String&gt;, onToggleDateSection: (String) -&gt; Unit, )</ID>
+    <ID>LongParameterList:NoteChat.kt$CloudAiClient$( provider: CloudAiProvider, model: String, apiKey: String, system: String, history: List&lt;NoteChatTurn&gt;, question: String, )</ID>
+    <ID>LongParameterList:SearchText.kt$EmbeddingStaleness$( metadata: StoredEmbeddingMetadata, expectedModelId: String, expectedDimension: Int, currentTitle: String, currentText: String, currentUpdatedAt: Long, )</ID>
+    <ID>LongParameterList:WorkspaceInteractions.kt$WorkspaceInteractions$( workspace: WorkspaceEntity, selectedNode: IdeaNodeEntity, existingNodes: List&lt;IdeaNodeEntity&gt;, existingEdges: List&lt;IdeaEdgeEntity&gt;, expansion: BrainstormExpansion, nodeId: (String) -&gt; String = { UUID.randomUUID().toString() }, edgeId: (Int) -&gt; String = { UUID.randomUUID().toString() }, )</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiFeatureCore$128</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiFeatureCore$256</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiFeatureCore$384</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiFeatureCore$448</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiFeatureCore$576</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$12</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$120</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$128</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$16</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$24</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$300</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$32</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$5</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$500</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$6</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$64</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$8</ID>
+    <ID>MagicNumber:AiFeatureCore.kt$AiOutputParser$800</ID>
+    <ID>MagicNumber:AiFeatureService.kt$AiFeatureService$16</ID>
+    <ID>MagicNumber:AiRunStatus.kt$1_000</ID>
+    <ID>MagicNumber:AiRunStatus.kt$60</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$0.018f</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$0.01f</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$0xff</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$32768.0</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$32_440</ID>
+    <ID>MagicNumber:AudioLevelAnalyzer.kt$AudioLevelAnalyzer$8</ID>
+    <ID>MagicNumber:BackupJson.kt$JsonCodec$16</ID>
+    <ID>MagicNumber:BackupJson.kt$JsonCodec$4</ID>
+    <ID>MagicNumber:BackupJson.kt$JsonCodec.Parser$16</ID>
+    <ID>MagicNumber:BackupJson.kt$JsonCodec.Parser$4</ID>
+    <ID>MagicNumber:HybridSearchEngine.kt$HybridSearchEngine$3.0</ID>
+    <ID>MagicNumber:HybridSearchEngine.kt$HybridSearchEngine$5.0</ID>
+    <ID>MagicNumber:HybridSearchEngine.kt$HybridSearchEngine$8.0</ID>
+    <ID>MagicNumber:LocalEmbeddingGemma.kt$LocalEmbeddingGemma$4</ID>
+    <ID>MagicNumber:NearRealtimeSttEngine.kt$NearRealtimeSession$0xff</ID>
+    <ID>MagicNumber:NearRealtimeSttEngine.kt$NearRealtimeSession$32768.0f</ID>
+    <ID>MagicNumber:NearRealtimeSttEngine.kt$NearRealtimeSession$8</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$0.45f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$0.78f</ID>
+    <ID>MagicNumber:SettingsScreen.kt$0.84f</ID>
+    <ID>MagicNumber:HomeScreen.kt$0.84f</ID>
+    <ID>MagicNumber:HomeScreen.kt$0.92f</ID>
+    <ID>MagicNumber:SettingsScreen.kt$100</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$115f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$12f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$140f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$16f</ID>
+    <ID>MagicNumber:Format.kt$1_000</ID>
+    <ID>MagicNumber:NoteChatDialog.kt$1_000</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$2.2f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$245f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$260f</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$27</ID>
+    <ID>MagicNumber:WorkspaceGraphMap.kt$3</ID>
+    <ID>MagicNumber:Format.kt$60</ID>
+    <ID>MagicNumber:Format.kt$80</ID>
+    <ID>MagicNumber:NoiceBackupArchive.kt$NoiceBackupArchive$100</ID>
+    <ID>MagicNumber:NoiceBackupArchive.kt$NoiceBackupArchive$12_000</ID>
+    <ID>MagicNumber:NoiceBackupArchive.kt$NoiceBackupArchive.Limits$1024</ID>
+    <ID>MagicNumber:NoiceBackupArchive.kt$NoiceBackupArchive.Limits$128L</ID>
+    <ID>MagicNumber:NoiceBackupArchive.kt$NoiceBackupArchive.Limits$32L</ID>
+    <ID>MagicNumber:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$4</ID>
+    <ID>MagicNumber:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$5</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0.42f</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x0AFFFFFF</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x12F59E3D</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x14000000</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x18F59E3D</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x38F27A52</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x3DF27A52</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x66FFD447</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0x70FFD980</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0xFF120F0D</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0xFF211D18</ID>
+    <ID>MagicNumber:NoiceGlass.kt$0xFF2A2117</ID>
+    <ID>MagicNumber:NoiceGlass.kt$151</ID>
+    <ID>MagicNumber:NoiceGlass.kt$220</ID>
+    <ID>MagicNumber:NoiceGlass.kt$31</ID>
+    <ID>MagicNumber:NoiceGlass.kt$50</ID>
+    <ID>MagicNumber:NoiceGlass.kt$73</ID>
+    <ID>MagicNumber:NoiceGlass.kt$991</ID>
+    <ID>MagicNumber:NoiceGlass.kt$991f</ID>
+    <ID>MagicNumber:NoiceGlass.kt$997</ID>
+    <ID>MagicNumber:NoiceGlass.kt$997f</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiClient$200</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiClient$20_000</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiClient$299</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiClient$90_000</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiProtocol$12</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiProtocol$400</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiProtocol$4_000</ID>
+    <ID>MagicNumber:NoteChat.kt$CloudAiProtocol$600</ID>
+    <ID>MagicNumber:NoteChat.kt$NoteChatPrompt$1_200</ID>
+    <ID>MagicNumber:NoteChat.kt$NoteChatPrompt$4_500</ID>
+    <ID>MagicNumber:NoteChat.kt$NoteChatPrompt$500</ID>
+    <ID>MagicNumber:NoteChat.kt$NoteChatPrompt$6</ID>
+    <ID>MagicNumber:NoteChat.kt$NoteChatPrompt$900</ID>
+    <ID>MagicNumber:Recorder.kt$Recorder$0.28f</ID>
+    <ID>MagicNumber:Recorder.kt$Recorder$0.72f</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$1024</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$200</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$20_000</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$299</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$60_000</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetModel$64</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetSpeakerTracker$0xff</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetSpeakerTracker$3</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetSpeakerTracker$32768f</ID>
+    <ID>MagicNumber:SpeakerDiarization.kt$TitaNetSpeakerTracker$8</ID>
+    <ID>MagicNumber:StrictJson.kt$StrictJson$0x20</ID>
+    <ID>MagicNumber:StrictJson.kt$StrictJson.Parser$0x20</ID>
+    <ID>MagicNumber:StrictJson.kt$StrictJson.Parser$16</ID>
+    <ID>MagicNumber:StrictJson.kt$StrictJson.Parser$4</ID>
+    <ID>MagicNumber:Theme.kt$0xFF171411</ID>
+    <ID>MagicNumber:Theme.kt$0xFF211D18</ID>
+    <ID>MagicNumber:Theme.kt$0xFF271B08</ID>
+    <ID>MagicNumber:Theme.kt$0xFF291D08</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2B120A</ID>
+    <ID>MagicNumber:Theme.kt$0xFF2D0A07</ID>
+    <ID>MagicNumber:Theme.kt$0xFF342D24</ID>
+    <ID>MagicNumber:Theme.kt$0xFF4B3A16</ID>
+    <ID>MagicNumber:Theme.kt$0xFF542819</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5A1712</ID>
+    <ID>MagicNumber:Theme.kt$0xFF5A4B38</ID>
+    <ID>MagicNumber:Theme.kt$0xFF9F8F78</ID>
+    <ID>MagicNumber:Theme.kt$0xFFD8CCBA</ID>
+    <ID>MagicNumber:Theme.kt$0xFFF27A52</ID>
+    <ID>MagicNumber:Theme.kt$0xFFF4B83F</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFF6B5F</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFD447</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFDAD5</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFDCCF</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFE9A0</ID>
+    <ID>MagicNumber:Theme.kt$0xFFFFF8EC</ID>
+    <ID>MagicNumber:TitleSuggester.kt$TitleSuggester$60_000L</ID>
+    <ID>MaxLineLength:AiFeatureCoreTest.kt$AiFeatureCoreTest$"""[{"from":"n1","to":"n2","type":"EXPANDS","sourceIds":["note-a"]},{"from":"n2","to":"n1","type":"CHALLENGES","sourceIds":["note-b"]}]"""</ID>
+    <ID>MaxLineLength:AiFeatureCoreTest.kt$AiFeatureCoreTest$"""{"title":"Plan","suggestions":[{"type":"NEXT_STEP","title":"Einkauf","text":"Kaufe 3 Zutaten.","sourceIds":["stew"]},{"type":"QUESTION","title":"Rezept","text":"Ist ein Rezept vorhanden?","sourceIds":["stew"]}]}"""</ID>
+    <ID>MaxLineLength:AiFeatureCoreTest.kt$AiFeatureCoreTest$"""{"title":"Plan","suggestions":[{"type":"QUESTION","title":"Rezept","text":"Rezept klären","sourceIds":["stew"]}]}"""</ID>
+    <ID>MaxLineLength:AiFeatureCoreTest.kt$AiFeatureCoreTest$"""{"title":"Projekt","suggestions":[{"type":"QUESTION","title":"Nächster Punkt","text":"Was fehlt noch?","sourceIds":["note-a"]},{"type":"NEXT_STEP","title":"Optionen sammeln","text":"Optional mehrere Wege vergleichen.","sourceIds":["note-a"]}]}"""</ID>
+    <ID>MaxLineLength:FeatureDao.kt$FeatureDao$@Query("SELECT * FROM cleanup_actions WHERE essenceId = :essenceId AND status = 'ACTIVE' ORDER BY createdAt DESC LIMIT 1")</ID>
+    <ID>MaxLineLength:NoiceBackupArchive.kt$NoiceBackupArchive$throw BackupValidationException("Criterion weight ${it.id} does not reference a criterion in its workspace")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_actions_createdAt` ON `cleanup_actions` (`createdAt`)")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_actions_essenceId` ON `cleanup_actions` (`essenceId`)")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_actionId` ON `cleanup_source_snapshots` (`actionId`)")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_entryId` ON `cleanup_source_snapshots` (`entryId`)")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE INDEX IF NOT EXISTS `index_criterion_weights_workspaceId` ON `criterion_weights` (`workspaceId`)")</ID>
+    <ID>MaxLineLength:NoiceDatabase.kt$NoiceDatabase.Companion.&lt;no name provided&gt;$db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_criterion_weights_criterionNodeId` ON `criterion_weights` (`criterionNodeId`)")</ID>
+    <ID>MaxLineLength:NoiceGlass.kt$drawCircle(dot, radius = if (index % 5 == 0) 1.1f else 0.65f, center = androidx.compose.ui.geometry.Offset(x, y))</ID>
+    <ID>NestedBlockDepth:BackupJson.kt$JsonCodec.Parser$private fun readString(): String</ID>
+    <ID>NestedBlockDepth:NoiceBackupArchive.kt$NoiceBackupArchive$private fun readZip(input: InputStream): Map&lt;String, ByteArray&gt;</ID>
+    <ID>NestedBlockDepth:StrictJson.kt$StrictJson$private fun StringBuilder.appendEncoded(value: Any?)</ID>
+    <ID>ReturnCount:EmbeddingVectorCodec.kt$EmbeddingVectorCodec$fun decode(blob: ByteArray, dimension: Int): FloatArray?</ID>
+    <ID>ReturnCount:HybridSearchEngine.kt$HybridSearchEngine$internal fun cosineSimilarity(left: FloatArray, right: FloatArray): Double?</ID>
+    <ID>ReturnCount:HybridSearchEngine.kt$HybridSearchEngine$private fun cosineFor( document: SearchDocument, queryVector: FloatArray, modelId: String, ): Double?</ID>
+    <ID>ReturnCount:SpeakerDiarization.kt$OnlineSpeakerClassifier$@Synchronized fun classify(embedding: FloatArray): Int</ID>
+    <ID>ReturnCount:TextMarkAnchors.kt$TextMarkAnchors$fun resolve(text: String, anchor: TextMarkAnchor): ResolvedTextMark</ID>
+    <ID>ReturnCount:TitleSuggester.kt$TitleSuggester$fun migrateLegacyAutoTitle( title: String, transcript: String, language: SpeechLanguage, createdAt: Long? = null, ): String?</ID>
+    <ID>ReturnCount:TitleSuggester.kt$TitleSuggester$fun suggest(text: String, language: SpeechLanguage): String</ID>
+    <ID>SwallowedException:LocalGemmaEngine.kt$LocalGemmaEngine$error: TimeoutCancellationException</ID>
+    <ID>ThrowsCount:AiFeatureCore.kt$AiOutputParser$fun parseBrainstorm(raw: String, sources: List&lt;SourceDocument&gt;): BrainstormGraph</ID>
+    <ID>ThrowsCount:AiFeatureCore.kt$AiOutputParser$fun parseBrainstormExpansion( raw: String, anchorNodeId: String, sources: List&lt;SourceDocument&gt;, ): BrainstormExpansion</ID>
+    <ID>ThrowsCount:NoiceBackupArchive.kt$NoiceBackupArchive$fun validate(input: InputStream): ValidatedBackup</ID>
+    <ID>ThrowsCount:NoiceBackupArchive.kt$NoiceBackupArchive$private fun readZip(input: InputStream): Map&lt;String, ByteArray&gt;</ID>
+    <ID>ThrowsCount:NoiceBackupArchive.kt$NoiceBackupArchive$private fun validateDomain(payload: BackupPayload)</ID>
+    <ID>TooGenericExceptionCaught:LocalEmbeddingGemma.kt$LocalEmbeddingGemma$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:LocalGemmaEngine.kt$LocalGemmaEngine$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:NoiceBackupArchive.kt$NoiceBackupArchive$error: Exception</ID>
+    <ID>TooGenericExceptionCaught:Recorder.kt$Recorder$error: Throwable</ID>
+    <ID>TooGenericExceptionCaught:SpeakerDiarization.kt$TitaNetModel$error: Throwable</ID>
+    <ID>TooManyFunctions:AiFeatureCore.kt$AiOutputParser</ID>
+    <ID>TooManyFunctions:AiFeatureService.kt$AiFeatureService : Closeable</ID>
+    <ID>TooManyFunctions:BackupJson.kt$BackupJson</ID>
+    <ID>TooManyFunctions:BackupJson.kt$JsonCodec$Parser</ID>
+    <ID>TooManyFunctions:BackupModels.kt$BackupMutationScope</ID>
+    <ID>TooManyFunctions:FeatureDao.kt$FeatureDao</ID>
+    <ID>TooManyFunctions:NearRealtimeSttEngine.kt$NearRealtimeSession : SttSession</ID>
+    <ID>TooManyFunctions:NoiceApp.kt$de.noice.app.ui.NoiceApp.kt</ID>
+    <ID>TooManyFunctions:NoiceBackupArchive.kt$NoiceBackupArchive</ID>
+    <ID>TooManyFunctions:NoiceSyncProvider.kt$NoiceSyncProvider : ContentProvider</ID>
+    <ID>TooManyFunctions:RoomBackupStore.kt$RoomBackupStore : BackupSnapshotSourceBackupRestoreStoreBackupMutationScope</ID>
+    <ID>TooManyFunctions:StrictJson.kt$StrictJson$Parser</ID>
+    <ID>UnusedParameter:SherpaOfflineRecognizerFactory.kt$SherpaOfflineRecognizerFactory$language: SpeechLanguage</ID>
+    <ID>UseCheckOrError:NoiceBackupArchiveTest.kt$NoiceBackupArchiveTest.RecordingMutationScope$throw IllegalStateException("synthetic failure")</ID>
+  </CurrentIssues>
+</SmellBaseline>

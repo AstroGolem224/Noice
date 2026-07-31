@@ -22,7 +22,11 @@ class LocalEmbeddingGemma(context: Context) : Closeable {
     private val modelFile = File(modelDirectory, MODEL_FILE)
     private val modelDataFile = File(modelDirectory, MODEL_DATA_FILE)
     private val tokenizerFile = File(modelDirectory, TOKENIZER_FILE)
-    private val environment = OrtEnvironment.getEnvironment()
+    // Lazy: Die native ONNX-Bibliothek wird erst beim ersten Embedding
+    // geladen – hält App-Start und JVM-Unit-Tests frei von nativem Code.
+    private val environment: OrtEnvironment by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        OrtEnvironment.getEnvironment()
+    }
     private var tokenizerSession: OrtSession? = null
     private var modelSession: OrtSession? = null
 

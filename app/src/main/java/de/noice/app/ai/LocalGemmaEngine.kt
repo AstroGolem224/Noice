@@ -1,6 +1,9 @@
 package de.noice.app.ai
 
 import android.content.Context
+import de.noice.app.AppError
+import de.noice.app.AppErrorException
+import de.noice.app.Limits
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -26,12 +29,6 @@ import java.io.File
 import java.io.Closeable
 import java.util.concurrent.Executors
 
-class LocalGemmaGenerationTimeoutException :
-    IllegalStateException(
-        "Gemma hat innerhalb von 60 Sekunden nicht geantwortet. " +
-            "Bitte versuche es erneut oder formuliere die Frage kürzer.",
-    )
-
 class LocalGemmaEngine(context: Context) : Closeable {
     private val appContext = context.applicationContext
     private val modelFile = File(
@@ -48,17 +45,20 @@ class LocalGemmaEngine(context: Context) : Closeable {
     private var unloadJob: Job? = null
     @Volatile
     private var closed = false
+    @Volatile
+    private var lowMemoryDetected = false
 
     val isInstalled: Boolean
-        get() = modelFile.isFile && modelFile.length() >= MINIMUM_MODEL_BYTES
+        get() = modelFile.isFile && modelFile.length() >= Limits.GEMMA_MINIMUM_MODEL_BYTES
 
     suspend fun generate(
         systemInstruction: String,
         prompt: String,
         maxOutputTokens: Int = 256,
     ): String = generationMutex.withLock {
-        check(!closed) { "Gemma runtime is already closed." }
-        check(isInstalled) { "Gemma 4 E2B ist nicht installiert." }
+        if (closed) throw AppErrorException(AppError.ValidationFailed(CLOSED_MESSAGE))
+        if (!isInstalled) throw AppErrorException(AppError.ModelMissing)
+        if (lowMemoryDetected) throw AppErrorException(AppError.LowMemory)
         withContext(engineDispatcher) {
             unloadJob?.cancel()
             unloadJob = null
@@ -78,7 +78,7 @@ class LocalGemmaEngine(context: Context) : Closeable {
                 ).use { conversation ->
                     val output = StringBuilder()
                     try {
-                        withTimeout(MAX_GENERATION_MS) {
+                        withTimeout(Limits.GEMMA_MAX_GENERATION_MS) {
                             conversation.sendMessageAsync(
                                 "$prompt\n\nAntworte mit höchstens $maxOutputTokens Tokens.",
                             ).collect { message ->
@@ -89,13 +89,17 @@ class LocalGemmaEngine(context: Context) : Closeable {
                         }
                     } catch (error: TimeoutCancellationException) {
                         conversation.cancelProcess()
-                        throw LocalGemmaGenerationTimeoutException()
+                        throw AppErrorException(AppError.GenerationTimeout)
                     } catch (error: CancellationException) {
                         conversation.cancelProcess()
                         throw error
                     }
                     output.toString().trim().also { succeeded = true }
                 }
+            } catch (error: OutOfMemoryError) {
+                lowMemoryDetected = true
+                closeEngine()
+                throw AppErrorException(AppError.LowMemory, cause = error)
             } catch (error: Throwable) {
                 closeEngine()
                 throw error
@@ -105,21 +109,31 @@ class LocalGemmaEngine(context: Context) : Closeable {
         }
     }
 
-    private fun createEngine(): Engine = Engine(
-        EngineConfig(
-            modelPath = modelFile.absolutePath,
-            backend = Backend.CPU(),
-            // The distributed Gemma artifact uses a fixed KV-cache shape;
-            // arbitrary smaller values fail model invocation.
-            maxNumTokens = MAX_CONTEXT_TOKENS,
-            cacheDir = appContext.cacheDir.absolutePath,
-        ),
-    ).also { it.initialize() }
+    @Suppress("TooGenericExceptionCaught")
+    private fun createEngine(): Engine = try {
+        Engine(
+            EngineConfig(
+                modelPath = modelFile.absolutePath,
+                backend = Backend.CPU(),
+                // The distributed Gemma artifact uses a fixed KV-cache shape;
+                // arbitrary smaller values fail model invocation.
+                maxNumTokens = Limits.GEMMA_MAX_CONTEXT_TOKENS,
+                cacheDir = appContext.cacheDir.absolutePath,
+            ),
+        ).also { it.initialize() }
+    } catch (error: OutOfMemoryError) {
+        lowMemoryDetected = true
+        throw AppErrorException(AppError.LowMemory, cause = error)
+    } catch (error: RuntimeException) {
+        // LiteRT-LM reports allocation failures during initialization as
+        // RuntimeException; on the target devices these are memory-bound.
+        throw AppErrorException(AppError.LowMemory, cause = error)
+    }
 
     private fun scheduleUnload() {
         unloadJob?.cancel()
         unloadJob = engineScope.launch {
-            delay(KEEP_WARM_MS)
+            delay(Limits.GEMMA_KEEP_WARM_MS)
             generationMutex.withLock {
                 closeEngine()
                 unloadJob = null
@@ -145,10 +159,8 @@ class LocalGemmaEngine(context: Context) : Closeable {
     }
 
     private companion object {
-        const val MINIMUM_MODEL_BYTES = 2_000_000_000L
-        const val MAX_CONTEXT_TOKENS = 2_048
-        const val MAX_GENERATION_MS = 60_000L
-        const val KEEP_WARM_MS = 120_000L
+        // Zentrale Werte: de.noice.app.Limits
+        const val CLOSED_MESSAGE = "Gemma runtime is already closed."
         val generationMutex = Mutex()
     }
 }

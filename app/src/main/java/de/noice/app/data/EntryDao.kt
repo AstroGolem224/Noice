@@ -15,15 +15,6 @@ interface EntryDao {
     @Query("SELECT * FROM entries ORDER BY createdAt DESC")
     suspend fun getAll(): List<EntryEntity>
 
-    @Query(
-        """
-        SELECT * FROM entries
-        WHERE title LIKE '%' || :query || '%' OR transcript LIKE '%' || :query || '%'
-        ORDER BY createdAt DESC
-        """,
-    )
-    fun search(query: String): Flow<List<EntryEntity>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(entry: EntryEntity)
 
@@ -44,4 +35,5 @@ interface EntryDao {
 
     @Query("UPDATE entries SET audioPath = '' WHERE audioPath != ''")
     suspend fun clearLegacyAudioPaths()
+
 }

@@ -1,6 +1,9 @@
 package de.noice.app.ai
 
 import android.content.Context
+import de.noice.app.AppError
+import de.noice.app.AppErrorException
+import de.noice.app.Limits
 import de.noice.app.data.DerivedTextEntity
 import de.noice.app.data.EntryEntity
 import de.noice.app.data.IdeaEdgeEntity
@@ -43,12 +46,12 @@ class AiFeatureService(
         cloudApiKey: String,
     ): NoteChatMessageEntity {
         val normalizedQuestion = question.trim()
-        require(normalizedQuestion.isNotBlank()) { "Bitte eine Frage eingeben." }
-        require(normalizedQuestion.length <= MAX_CHAT_MESSAGE_CHARS) {
-            "Die Frage darf höchstens $MAX_CHAT_MESSAGE_CHARS Zeichen enthalten."
+        requireValid(normalizedQuestion.isNotBlank()) { "Bitte eine Frage eingeben." }
+        requireValid(normalizedQuestion.length <= Limits.MAX_CHAT_MESSAGE_CHARS) {
+            "Die Frage darf höchstens ${Limits.MAX_CHAT_MESSAGE_CHARS} Zeichen enthalten."
         }
         val history = database.featureDao().noteChatMessages(entry.id)
-            .takeLast(MAX_CHAT_HISTORY_MESSAGES)
+            .takeLast(Limits.MAX_CHAT_HISTORY_MESSAGES)
             .map { it.asChatTurn() }
         val language = entry.language.asContentLanguage()
         val answer: String
@@ -88,7 +91,7 @@ class AiFeatureService(
                 maxOutputTokens = 160,
             )
         }
-        require(answer.isNotBlank()) { "Das Modell hat keine Antwort erzeugt." }
+        if (answer.isBlank()) throw AppErrorException(AppError.EmptyAnswer)
         val createdAt = System.currentTimeMillis()
         val userMessage = NoteChatMessageEntity(
             entryId = entry.id,
@@ -102,7 +105,7 @@ class AiFeatureService(
         val assistantMessage = NoteChatMessageEntity(
             entryId = entry.id,
             role = "assistant",
-            content = answer.trim().take(MAX_CHAT_ANSWER_CHARS),
+            content = answer.trim().take(Limits.MAX_CHAT_ANSWER_CHARS),
             backend = backend,
             provider = provider,
             model = model,
@@ -178,23 +181,23 @@ class AiFeatureService(
         workspace: WorkspaceEntity,
         selectedNode: IdeaNodeEntity,
     ) {
-        require(workspace.kind == "BRAINSTORM") {
+        requireValid(workspace.kind == "BRAINSTORM") {
             "Nur Gedankenlandkarten können raffiniert werden."
         }
-        require(selectedNode.accepted) {
+        requireValid(selectedNode.accepted) {
             "Bitte nimm den Knoten zuerst an."
         }
         val sourceIds = workspace.sourceEntryIds
             .split(SOURCE_SEPARATOR)
             .filter(String::isNotBlank)
-        require(sourceIds.isNotEmpty()) {
+        requireValid(sourceIds.isNotEmpty()) {
             "Der Workspace enthält keine Quellen."
         }
         val entriesById = sourceIds
             .mapNotNull { database.entryDao().getById(it) }
             .associateBy { it.id }
         val missingSourceIds = sourceIds.filterNot(entriesById::containsKey)
-        require(missingSourceIds.isEmpty()) {
+        requireValid(missingSourceIds.isEmpty()) {
             "Mindestens eine Workspace-Quelle ist nicht mehr vorhanden."
         }
         val entries = sourceIds.map(entriesById::getValue)
@@ -216,10 +219,12 @@ class AiFeatureService(
         )
         val featureDao = database.featureDao()
         val currentWorkspace = featureDao.workspace(workspace.id)
-            ?: error("Workspace wurde nicht gefunden.")
+            ?: throw AppErrorException(AppError.ValidationFailed("Workspace wurde nicht gefunden."))
         val currentNodes = featureDao.nodes(workspace.id)
         val currentSelected = currentNodes.firstOrNull { it.id == selectedNode.id }
-            ?: error("Der ausgewählte Knoten wurde nicht gefunden.")
+            ?: throw AppErrorException(
+                AppError.ValidationFailed("Der ausgewählte Knoten wurde nicht gefunden."),
+            )
         val currentEdges = featureDao.edges(workspace.id)
         val mapped = WorkspaceInteractions.mapBrainstormExpansion(
             workspace = currentWorkspace,
@@ -345,7 +350,7 @@ class AiFeatureService(
         val semanticRankedIds = rankedCandidateIds
             ?.filter { it in compatibleIds }
             ?.distinct()
-            ?.take(MAX_CLEANUP_ADDITIONAL_SOURCES)
+            ?.take(Limits.MAX_CLEANUP_ADDITIONAL_SOURCES)
             .orEmpty()
         val rankedIds = semanticRankedIds.takeIf { it.isNotEmpty() }
             ?: HybridSearchEngine.search(
@@ -359,8 +364,8 @@ class AiFeatureService(
                     )
                 },
                 config = SearchConfig(
-                    resultLimit = MAX_CLEANUP_ADDITIONAL_SOURCES,
-                    candidateLimit = maxOf(MAX_CLEANUP_ADDITIONAL_SOURCES, 16),
+                    resultLimit = Limits.MAX_CLEANUP_ADDITIONAL_SOURCES,
+                    candidateLimit = maxOf(Limits.MAX_CLEANUP_ADDITIONAL_SOURCES, 16),
                     documentScanLimit = maxOf(16, compatible.size),
                 ),
             ).results.map { it.document.id }
@@ -369,7 +374,7 @@ class AiFeatureService(
             add(selected)
             rankedIds.mapNotNullTo(this) { byId[it] }
         }.map { it.asSource() }
-        require(sources.size >= 2) {
+        requireValid(sources.size >= 2) {
             "Zum Verdichten wird mindestens eine weitere Notiz desselben Typs benötigt."
         }
         return createCleanup(selected, sources)
@@ -379,16 +384,16 @@ class AiFeatureService(
         selected: EntryEntity,
         additionalSources: List<EntryEntity>,
     ): AiFeatureResult {
-        require(additionalSources.size in 1..MAX_CLEANUP_ADDITIONAL_SOURCES) {
-            "Wähle eine bis $MAX_CLEANUP_ADDITIONAL_SOURCES weitere Quellen."
+        requireValid(additionalSources.size in 1..Limits.MAX_CLEANUP_ADDITIONAL_SOURCES) {
+            "Wähle eine bis ${Limits.MAX_CLEANUP_ADDITIONAL_SOURCES} weitere Quellen."
         }
-        require(additionalSources.map { it.id }.distinct().size == additionalSources.size) {
+        requireValid(additionalSources.map { it.id }.distinct().size == additionalSources.size) {
             "Jede Quelle darf nur einmal gewählt werden."
         }
-        require(additionalSources.none { it.id == selected.id }) {
+        requireValid(additionalSources.none { it.id == selected.id }) {
             "Die Ausgangsnotiz ist bereits enthalten."
         }
-        require(additionalSources.all { it.transcript.isNotBlank() && it.archivedAt == null }) {
+        requireValid(additionalSources.all { it.transcript.isNotBlank() && it.archivedAt == null }) {
             "Leere oder archivierte Einträge können nicht verdichtet werden."
         }
         return createCleanup(
@@ -443,11 +448,11 @@ class AiFeatureService(
 
     private companion object {
         const val SOURCE_SEPARATOR = "\u001F"
-        const val MAX_CLEANUP_ADDITIONAL_SOURCES = 7
-        const val MAX_CHAT_HISTORY_MESSAGES = 12
-        const val MAX_CHAT_MESSAGE_CHARS = 4_000
-        const val MAX_CHAT_ANSWER_CHARS = 12_000
         const val GEMMA_MODEL_SHA256 =
             "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
     }
+}
+
+private inline fun requireValid(value: Boolean, lazyMessage: () -> String) {
+    if (!value) throw AppErrorException(AppError.ValidationFailed(lazyMessage()))
 }

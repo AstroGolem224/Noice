@@ -19,6 +19,11 @@ class RoomBackupStore(
     private val features = database.featureDao()
 
     override suspend fun snapshot(): BackupPayload = database.withTransaction {
+        // Bewusst NICHT enthalten: entry_revisions (Bearbeitungs-Historie,
+        // P33). Die Historie ist ein flüchtiger lokaler Komfort-Verlauf –
+        // sie würde das Backup mit bis zu Limits.MAX_REVISIONS_PER_ENTRY
+        // Volltext-Kopien je Eintrag aufblähen und baut sich nach einem
+        // Restore ohnehin wieder auf.
         BackupPayload(
             entries = entries.getAll().map { it.copy(audioPath = "") },
             derivedTexts = features.allDerivedTexts(),

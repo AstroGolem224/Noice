@@ -1,4 +1,2 @@
--keep class com.sun.jna.** { *; }
--keep class org.vosk.** { *; }
 -keep class ai.onnxruntime.** { *; }
 -keep class com.microsoft.onnxruntime.extensions.** { *; }

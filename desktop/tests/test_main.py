@@ -10,7 +10,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
-from noice_desktop.main import DateGroupedNoteList, MainWindow, OverlayWindow
+from noice_desktop.main_window import MainWindow
 from noice_desktop.repository import (
     DerivedText,
     IdeaEdge,
@@ -19,6 +19,7 @@ from noice_desktop.repository import (
     NoteChatMessage,
     Workspace,
 )
+from noice_desktop.widgets import DateGroupedNoteList, OverlayWindow
 
 
 def make_note(identifier: str, created: datetime) -> Note:

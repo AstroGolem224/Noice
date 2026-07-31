@@ -1,6 +1,7 @@
 package de.noice.app.data
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -8,6 +9,7 @@ import androidx.room.TypeConverter
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import java.io.File
 
 class EntryConverters {
     @TypeConverter fun fromKind(value: EntryKind): String = value.name
@@ -31,22 +33,96 @@ class EntryConverters {
         CleanupActionEntity::class,
         CleanupSourceSnapshotEntity::class,
         NoteChatMessageEntity::class,
+        CaptureDraftEntity::class,
+        EntryRevisionEntity::class,
     ],
-    version = 5,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(EntryConverters::class)
 abstract class NoiceDatabase : RoomDatabase() {
     abstract fun entryDao(): EntryDao
     abstract fun featureDao(): FeatureDao
+    abstract fun captureDraftDao(): CaptureDraftDao
+    abstract fun entryRevisionDao(): EntryRevisionDao
 
     companion object {
-        fun create(context: Context): NoiceDatabase =
-            Room.databaseBuilder(context, NoiceDatabase::class.java, "noice.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
-                .build()
 
-        private val MIGRATION_1_2 = object : Migration(1, 2) {
+        // Zentrale Tabellennamen für Migrationen – vermeidet Tippfehler in
+        // den repetitiven CREATE-INDEX-Statements.
+        private const val T_DERIVED_TEXTS = "derived_texts"
+        private const val T_ENTRY_MARKS = "entry_marks"
+        private const val T_IDEA_NODES = "idea_nodes"
+        private const val T_IDEA_EDGES = "idea_edges"
+        private const val T_CRITERION_WEIGHTS = "criterion_weights"
+        private const val T_CLEANUP_ACTIONS = "cleanup_actions"
+        private const val T_CLEANUP_SNAPSHOTS = "cleanup_source_snapshots"
+        private const val T_NOTE_CHAT = "note_chat_messages"
+        private const val T_ENTRY_REVISIONS = "entry_revisions"
+        private const val DB_NAME = "noice.db"
+        private const val SCHEMA_VERSION = 7
+        private const val PRE_MIGRATION_DUMPS_KEPT = 2
+
+        fun create(context: Context): NoiceDatabase {
+            backupBeforeMigration(context)
+            return Room.databaseBuilder(context, NoiceDatabase::class.java, DB_NAME)
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                )
+                .build()
+        }
+
+        /**
+         * Legt vor jeder anstehenden Migration einen internen Dump der
+         * Datenbank (inkl. WAL/SHM) unter `files/pre-migration/` ab.
+         * Es bleiben nur die neuesten Dumps erhalten.
+         */
+        private fun backupBeforeMigration(context: Context) {
+            val dbFile = context.getDatabasePath(DB_NAME)
+            val version = if (dbFile.isFile) {
+                runCatching {
+                    SQLiteDatabase.openDatabase(
+                        dbFile.absolutePath,
+                        null,
+                        SQLiteDatabase.OPEN_READONLY,
+                    ).use { it.version }
+                }.getOrNull()
+            } else {
+                null
+            }
+            if (version == null || version <= 0 || version >= SCHEMA_VERSION) return
+            val backupDir = File(context.filesDir, "pre-migration")
+            backupDir.mkdirs()
+            val target = File(
+                backupDir,
+                "noice-v$version-${System.currentTimeMillis()}.db",
+            )
+            runCatching {
+                dbFile.copyTo(target, overwrite = true)
+                listOf("-wal", "-shm").forEach { suffix ->
+                    val sidecar = File(dbFile.absolutePath + suffix)
+                    if (sidecar.isFile) {
+                        sidecar.copyTo(File(target.absolutePath + suffix), overwrite = true)
+                    }
+                }
+            }
+            backupDir.listFiles()
+                ?.filter { it.name.endsWith(".db") }
+                ?.sortedByDescending { it.lastModified() }
+                ?.drop(PRE_MIGRATION_DUMPS_KEPT)
+                ?.forEach { stale ->
+                    stale.delete()
+                    File(stale.absolutePath + "-wal").delete()
+                    File(stale.absolutePath + "-shm").delete()
+                }
+        }
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     "ALTER TABLE entries ADD COLUMN rawTranscript TEXT NOT NULL DEFAULT ''",
@@ -58,7 +134,7 @@ abstract class NoiceDatabase : RoomDatabase() {
             }
         }
 
-        private val MIGRATION_2_3 = object : Migration(2, 3) {
+        val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL(
                     """
@@ -78,8 +154,8 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_derived_texts_entryId` ON `derived_texts` (`entryId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_derived_texts_kind` ON `derived_texts` (`kind`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_derived_texts_entryId` ON `$T_DERIVED_TEXTS` (`entryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_derived_texts_kind` ON `$T_DERIVED_TEXTS` (`kind`)")
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `entry_marks` (
@@ -98,7 +174,7 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_marks_entryId` ON `entry_marks` (`entryId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_entry_marks_entryId` ON `$T_ENTRY_MARKS` (`entryId`)")
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `workspaces` (
@@ -129,7 +205,10 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_nodes_workspaceId` ON `idea_nodes` (`workspaceId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_idea_nodes_workspaceId` " +
+                    "ON `$T_IDEA_NODES` (`workspaceId`)",
+                )
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `idea_edges` (
@@ -143,9 +222,12 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_edges_workspaceId` ON `idea_edges` (`workspaceId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_edges_fromNodeId` ON `idea_edges` (`fromNodeId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_edges_toNodeId` ON `idea_edges` (`toNodeId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_idea_edges_workspaceId` " +
+                    "ON `$T_IDEA_EDGES` (`workspaceId`)",
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_edges_fromNodeId` ON `$T_IDEA_EDGES` (`fromNodeId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_idea_edges_toNodeId` ON `$T_IDEA_EDGES` (`toNodeId`)")
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `entry_embeddings` (
@@ -180,8 +262,14 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_criterion_weights_workspaceId` ON `criterion_weights` (`workspaceId`)")
-                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_criterion_weights_criterionNodeId` ON `criterion_weights` (`criterionNodeId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_criterion_weights_workspaceId` " +
+                    "ON `$T_CRITERION_WEIGHTS` (`workspaceId`)",
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_criterion_weights_criterionNodeId` " +
+                    "ON `$T_CRITERION_WEIGHTS` (`criterionNodeId`)",
+                )
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `cleanup_actions` (
@@ -195,8 +283,14 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_actions_essenceId` ON `cleanup_actions` (`essenceId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_actions_createdAt` ON `cleanup_actions` (`createdAt`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_cleanup_actions_essenceId` " +
+                    "ON `$T_CLEANUP_ACTIONS` (`essenceId`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_cleanup_actions_createdAt` " +
+                    "ON `$T_CLEANUP_ACTIONS` (`createdAt`)",
+                )
                 db.execSQL(
                     """
                     CREATE TABLE IF NOT EXISTS `cleanup_source_snapshots` (
@@ -219,8 +313,57 @@ abstract class NoiceDatabase : RoomDatabase() {
                     )
                     """.trimIndent(),
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_actionId` ON `cleanup_source_snapshots` (`actionId`)")
-                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_entryId` ON `cleanup_source_snapshots` (`entryId`)")
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_actionId` " +
+                    "ON `$T_CLEANUP_SNAPSHOTS` (`actionId`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_cleanup_source_snapshots_entryId` " +
+                    "ON `$T_CLEANUP_SNAPSHOTS` (`entryId`)",
+                )
+            }
+        }
+
+
+        @Suppress("MagicNumber")
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `capture_drafts` (
+                        `id` TEXT NOT NULL,
+                        `committedText` TEXT NOT NULL,
+                        `language` TEXT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `startedAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
+        @Suppress("MagicNumber")
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `entry_revisions` (
+                        `id` TEXT NOT NULL,
+                        `entryId` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `transcript` TEXT NOT NULL,
+                        `editedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`),
+                        FOREIGN KEY(`entryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_entry_revisions_entryId` " +
+                        "ON `$T_ENTRY_REVISIONS` (`entryId`)",
+                )
             }
         }
 
@@ -244,11 +387,11 @@ abstract class NoiceDatabase : RoomDatabase() {
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_note_chat_messages_entryId` " +
-                        "ON `note_chat_messages` (`entryId`)",
+                        "ON `$T_NOTE_CHAT` (`entryId`)",
                 )
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_note_chat_messages_createdAt` " +
-                        "ON `note_chat_messages` (`createdAt`)",
+                        "ON `$T_NOTE_CHAT` (`createdAt`)",
                 )
             }
         }

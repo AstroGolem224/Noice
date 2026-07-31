@@ -9,9 +9,13 @@ eine explizite TitaNet-Installation oder ein einzelnes Cloud-AI-Opt-in; es gibt
 keine Kalenderberechtigung und keinen Benachrichtigungsdienst.
 
 Die Desktop-App übernimmt über ADB einen konsistenten Room-Snapshot in ihren
-lokalen Cache. Lesen und Darstellung erfolgen aus diesem Snapshot. Explizite
-Bearbeitungen werden über den mit der Debug-/DUMP-Berechtigung geschützten
-`NoiceSyncProvider` an Android zurückgegeben.
+lokalen Cache. Lesen und Darstellung erfolgen aus diesem Snapshot; das
+Parse-Ergebnis wird gekeyed auf Datei-MTime und -Größe zwischengespeichert.
+Explizite Bearbeitungen werden über den mit der Debug-/DUMP-Berechtigung
+geschützten `NoiceSyncProvider` an Android zurückgegeben. Schreibzugriffe
+laufen über das `EntryRepository`, das Mark-Neuverankerung und Entry-Update
+in einer Room-Transaktion bündelt; veraltete Änderungen werden als `stale`
+abgewiesen.
 
 ## Capture- und STT-Pipeline
 
@@ -32,7 +36,11 @@ LLM-Korrektur.
 Pause und Fortsetzen werden als explizite Recorder-Zustände geführt. Beim
 Pausieren wird das offene Segment abgeschlossen und pausiertes PCM verworfen.
 Pausenzeit fließt nicht in die Sprechdauer ein; Stoppen funktioniert auch aus
-dem Pausenzustand.
+dem Pausenzustand. Verliert die App den Audio-Fokus (etwa bei einem Anruf),
+pausiert der Recorder selbständig und die UI zeigt den Pausenzustand; ein
+Watchdog beendet die Aufnahme mit klarer Fehlermeldung, wenn das Mikrofon
+dauerhaft keine Daten mehr liefert. Der Aufnahmebildschirm hält das Display
+aktiv.
 
 Das AppWidget startet eine explizite sichtbare Activity für eine normale oder
 eine Traumaufnahme. Es nimmt niemals im Hintergrund auf und benötigt daher
@@ -96,6 +104,11 @@ die mehrstufige Verdichtung besitzt einen getrennten Quellenauswahl-Dialog
 statt eines gleichrangigen Schnellbuttons.
 
 ## Persistenz und Migrationen
+
+Vor jeder anstehenden Migration legt die App automatisch einen internen Dump
+der Datenbank (inklusive WAL/SHM) unter `files/pre-migration/` ab; nur die
+neuesten Dumps bleiben erhalten. Ein Migrationsketten-Test zieht eine
+v1-Datenbank probehalber bis v5 hoch.
 
 Room-Schema 4 enthält:
 
@@ -201,7 +214,10 @@ Dokumente erhalten den offiziellen Retrieval-Präfix; Abfragen den
 MRL gekürzt und erneut normalisiert.
 
 Quellhash, Modell-ID, Dimension und `updatedAt` entscheiden über
-Wiederverwendung oder inkrementelle Neuberechnung. Der Index belegt rund 1 KB
+Wiederverwendung oder inkrementelle Neuberechnung. Neue und geänderte
+Einträge werden bereits beim Speichern im Hintergrund indexiert; die Suche
+indexiert verbleibende Restbestände weiterhin inkrementell bei der nächsten
+Anfrage. Der Index belegt rund 1 KB
 pro Eintrag. Ein DE/EN-Goldenset erreichte Recall@5 von 100 Prozent und Top-1
 von 90 Prozent; der echte Gerätesmoke indexierte alle 17 Einträge. Fehlen
 Modellteile, bleibt die Suche lexikalisch und behauptet keine semantische

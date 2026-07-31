@@ -1,0 +1,33 @@
+{
+  "comment": "Golden-Graph fuer die Layout-Paritaet Android (WorkspaceGraphLayout) vs Desktop (workspace_graph_layout). Deckt ab: geteilte Knoten, Zyklus, verwaiste Kante, Waisen. expectedLayout ist geordnet nach (sortOrder, createdAt, id).",
+  "nodes": [
+    {"id": "root", "sortOrder": 0, "createdAt": 1},
+    {"id": "b", "sortOrder": 1, "createdAt": 2},
+    {"id": "c", "sortOrder": 2, "createdAt": 3},
+    {"id": "d", "sortOrder": 3, "createdAt": 4},
+    {"id": "shared", "sortOrder": 4, "createdAt": 5},
+    {"id": "cycleA", "sortOrder": 5, "createdAt": 6},
+    {"id": "cycleB", "sortOrder": 6, "createdAt": 7},
+    {"id": "orphan", "sortOrder": 7, "createdAt": 8}
+  ],
+  "edges": [
+    {"from": "root", "to": "b"},
+    {"from": "root", "to": "c"},
+    {"from": "b", "to": "d"},
+    {"from": "b", "to": "shared"},
+    {"from": "c", "to": "shared"},
+    {"from": "cycleA", "to": "cycleB"},
+    {"from": "cycleB", "to": "cycleA"},
+    {"from": "root", "to": "ghost"}
+  ],
+  "expectedLayout": [
+    {"id": "root", "column": 0, "row": 0},
+    {"id": "b", "column": 1, "row": 0},
+    {"id": "c", "column": 1, "row": 1},
+    {"id": "d", "column": 2, "row": 0},
+    {"id": "shared", "column": 2, "row": 1},
+    {"id": "cycleA", "column": 0, "row": 1},
+    {"id": "cycleB", "column": 1, "row": 2},
+    {"id": "orphan", "column": 0, "row": 2}
+  ]
+}

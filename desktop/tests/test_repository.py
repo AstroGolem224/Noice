@@ -515,6 +515,102 @@ class RepositoryTest(unittest.TestCase):
             ),
         )
 
+    def test_read_database_cached_reuses_and_invalidates(self) -> None:
+        import os
+
+        with tempfile.TemporaryDirectory() as temporary:
+            database = Path(temporary) / "noice.db"
+            connection = sqlite3.connect(database)
+            connection.execute(
+                """
+                CREATE TABLE entries (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    transcript TEXT NOT NULL,
+                    rawTranscript TEXT NOT NULL,
+                    processingModel TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    taskState TEXT NOT NULL,
+                    language TEXT NOT NULL,
+                    audioPath TEXT NOT NULL,
+                    durationMs INTEGER NOT NULL,
+                    createdAt INTEGER NOT NULL,
+                    updatedAt INTEGER NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                "INSERT INTO entries VALUES ('a','A','Text','Raw','Parakeet','NOTE','OPEN','GERMAN','',1,1,1)"
+            )
+            connection.commit()
+            connection.close()
+
+            first = NoiceRepository.read_database_cached(database)
+            cache_file = database.parent / "noice.db.parsed.pickle"
+            self.assertTrue(cache_file.is_file())
+            second = NoiceRepository.read_database_cached(database)
+            self.assertEqual(first, second)
+
+            # Inhalt und mtime ändern -> Cache muss invalidiert werden.
+            connection = sqlite3.connect(database)
+            connection.execute("UPDATE entries SET title='B' WHERE id='a'")
+            connection.commit()
+            connection.close()
+            stat = database.stat()
+            os.utime(database, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
+            third = NoiceRepository.read_database_cached(database)
+            self.assertEqual("B", third[0].title)
+
+    def test_workspace_layout_matches_shared_golden_file(self) -> None:
+        """P10: Android und Desktop teilen diese Golden-Datei (tests-shared/)."""
+        import json
+
+        golden_path = Path(__file__).resolve().parents[2] / "tests-shared" / "workspace_layout_golden.json"
+        golden = json.loads(golden_path.read_text(encoding="utf-8"))
+        nodes = tuple(
+            IdeaNode(
+                id=node["id"],
+                workspace_id="ws",
+                type="IDEA",
+                content=node["id"],
+                source_entry_ids=(),
+                generated=True,
+                accepted=True,
+                sort_order=node["sortOrder"],
+                created_at=node["createdAt"],
+            )
+            for node in golden["nodes"]
+        )
+        edges = tuple(
+            IdeaEdge(
+                id=f"{edge['from']}-{edge['to']}",
+                workspace_id="ws",
+                from_node_id=edge["from"],
+                to_node_id=edge["to"],
+                type="EXPANDS",
+            )
+            for edge in golden["edges"]
+        )
+        workspace = Workspace(
+            id="ws",
+            title="Golden",
+            kind="BRAINSTORM",
+            source_entry_ids=(),
+            created_at=1,
+            updated_at=2,
+            nodes=nodes,
+            edges=edges,
+        )
+        actual = [
+            (position.node_id, position.column, position.row)
+            for position in workspace_graph_layout(workspace)
+        ]
+        expected = [
+            (entry["id"], entry["column"], entry["row"])
+            for entry in golden["expectedLayout"]
+        ]
+        self.assertEqual(expected, actual)
+
 
 if __name__ == "__main__":
     unittest.main()

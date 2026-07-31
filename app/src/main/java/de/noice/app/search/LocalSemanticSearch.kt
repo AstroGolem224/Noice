@@ -1,6 +1,7 @@
 package de.noice.app.search
 
 import android.content.Context
+import de.noice.app.Limits
 import de.noice.app.data.EntryEmbeddingEntity
 import de.noice.app.data.EntryEntity
 import de.noice.app.data.NoiceDatabase
@@ -23,6 +24,63 @@ class LocalSemanticSearch(
 ) : Closeable {
     private val engine = LocalEmbeddingGemma(context)
 
+    /** Serialisiert Indexierung und Suche pro Instanz (statt früher global). */
+    private val mutex = Mutex()
+
+    /**
+     * Indexiert die übergebenen Einträge inkrementell (Quellhash/Modell/
+     * Dimension entscheiden). Wird nach Insert/Update im Hintergrund
+     * aufgerufen; [search] nutzt dieselbe Routine als Fallback für
+     * Restbestände. Liefert die Zahl der berücksichtigten Einträge.
+     */
+    suspend fun indexEntries(entries: List<EntryEntity>): Int = mutex.withLock {
+        if (!engine.isInstalled) return@withLock 0
+        withContext(Dispatchers.IO) {
+            indexEntriesLocked(entries)
+        }
+    }
+
+    /** Muss unter [mutex] und auf einem Hintergrund-Dispatcher laufen. */
+    private suspend fun indexEntriesLocked(
+        entries: List<EntryEntity>,
+        stored: MutableMap<String, EntryEmbeddingEntity>? = null,
+    ): Int {
+        val featureDao = database.featureDao()
+        val byId = stored ?: featureDao.allEmbeddings()
+            .associateBy { it.entryId }
+            .toMutableMap()
+        var indexed = 0
+        entries.asSequence()
+            .filter { it.transcript.isNotBlank() || it.title.isNotBlank() }
+            .take(Limits.MAX_INDEXED_ENTRIES)
+            .forEach { entry ->
+                val metadata = byId[entry.id]?.metadata()
+                if (metadata == null || EmbeddingStaleness.check(
+                        metadata = metadata,
+                        expectedModelId = LocalEmbeddingGemma.MODEL_ID,
+                        expectedDimension = LocalEmbeddingGemma.DIMENSION,
+                        currentTitle = entry.title,
+                        currentText = entry.transcript,
+                        currentUpdatedAt = entry.updatedAt,
+                    ) != EmbeddingFreshness.FRESH
+                ) {
+                    val vector = engine.embed(documentPrompt(entry))
+                    val replacement = EntryEmbeddingEntity(
+                        entryId = entry.id,
+                        modelId = LocalEmbeddingGemma.MODEL_ID,
+                        dimension = LocalEmbeddingGemma.DIMENSION,
+                        sourceHash = SearchText.sourceHash(entry.title, entry.transcript),
+                        sourceUpdatedAt = entry.updatedAt,
+                        vector = EmbeddingVectorCodec.encode(vector),
+                    )
+                    featureDao.upsertEmbedding(replacement)
+                    byId[entry.id] = replacement
+                }
+                indexed += 1
+            }
+        return indexed
+    }
+
     suspend fun search(query: String, entries: List<EntryEntity>): SemanticSearchOutcome =
         mutex.withLock {
             if (!engine.isInstalled || query.isBlank()) {
@@ -35,37 +93,10 @@ class LocalSemanticSearch(
                 )
             }
             withContext(Dispatchers.IO) {
-                val featureDao = database.featureDao()
-                val stored = featureDao.allEmbeddings().associateBy { it.entryId }.toMutableMap()
-                var indexed = 0
-                entries.asSequence()
-                    .filter { it.transcript.isNotBlank() || it.title.isNotBlank() }
-                    .take(MAX_INDEXED_ENTRIES)
-                    .forEach { entry ->
-                        val metadata = stored[entry.id]?.metadata()
-                        if (metadata == null || EmbeddingStaleness.check(
-                                metadata = metadata,
-                                expectedModelId = LocalEmbeddingGemma.MODEL_ID,
-                                expectedDimension = LocalEmbeddingGemma.DIMENSION,
-                                currentTitle = entry.title,
-                                currentText = entry.transcript,
-                                currentUpdatedAt = entry.updatedAt,
-                            ) != EmbeddingFreshness.FRESH
-                        ) {
-                            val vector = engine.embed(documentPrompt(entry))
-                            val replacement = EntryEmbeddingEntity(
-                                entryId = entry.id,
-                                modelId = LocalEmbeddingGemma.MODEL_ID,
-                                dimension = LocalEmbeddingGemma.DIMENSION,
-                                sourceHash = SearchText.sourceHash(entry.title, entry.transcript),
-                                sourceUpdatedAt = entry.updatedAt,
-                                vector = EmbeddingVectorCodec.encode(vector),
-                            )
-                            featureDao.upsertEmbedding(replacement)
-                            stored[entry.id] = replacement
-                        }
-                        indexed += 1
-                    }
+                val stored = database.featureDao().allEmbeddings()
+                    .associateBy { it.entryId }
+                    .toMutableMap()
+                val indexed = indexEntriesLocked(entries, stored)
                 val queryVector = engine.embed("task: search result | query: ${query.trim()}")
                 val response = HybridSearchEngine.search(
                     query = query,
@@ -121,8 +152,5 @@ class LocalSemanticSearch(
         sourceUpdatedAt = sourceUpdatedAt,
     )
 
-    private companion object {
-        const val MAX_INDEXED_ENTRIES = 5_000
-        val mutex = Mutex()
-    }
+
 }

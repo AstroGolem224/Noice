@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import io
 import base64
+import re
 import json
+import pickle
 import shutil
 import sqlite3
 import subprocess
@@ -422,7 +424,31 @@ class NoiceRepository:
         database = self.snapshot_dir / "databases" / "noice.db"
         if not database.is_file():
             return []
-        return self.read_database(database)
+        return self.read_database_cached(database)
+
+    @classmethod
+    def read_database_cached(cls, database: Path) -> list[Note]:
+        """Parse the snapshot, caching the result next to the database file.
+
+        The cache is keyed on mtime+size, so a freshly pulled snapshot (or any
+        modification) invalidates it automatically. The pickle lives in our
+        own cache directory and is only ever written by this app.
+        """
+        cache_file = database.parent / f"{database.name}.parsed.pickle"
+        stat = database.stat()
+        key = (stat.st_mtime_ns, stat.st_size)
+        try:
+            cached_key, cached_notes = pickle.loads(cache_file.read_bytes())
+            if cached_key == key:
+                return cached_notes
+        except (OSError, ValueError, TypeError, pickle.UnpicklingError, EOFError):
+            pass
+        notes = cls.read_database(database)
+        try:
+            cache_file.write_bytes(pickle.dumps((key, notes)))
+        except OSError:
+            pass
+        return notes
 
     @staticmethod
     def read_database(database: Path) -> list[Note]:
@@ -670,6 +696,21 @@ class NoiceRepository:
         if not adb:
             raise RuntimeError("ADB ist auf diesem PC nicht installiert.")
 
+        # WAL-Checkpoint auf dem Geraet anfordern, damit der Snapshot
+        # konsistent ist (P30); anschliessend Fingerprint vergleichen und
+        # unveraenderte Datenbanken gar nicht erst kopieren (P24).
+        self._request_checkpoint(adb, serial)
+        fingerprint = self._device_fingerprint(adb, serial)
+        fingerprint_file = self.cache_dir / "snapshot-fingerprint"
+        snapshot_db = self.snapshot_dir / "databases" / "noice.db"
+        if (
+            fingerprint is not None
+            and snapshot_db.is_file()
+            and fingerprint_file.is_file()
+            and fingerprint_file.read_text(encoding="utf-8") == fingerprint
+        ):
+            return
+
         archive = subprocess.run(
             [
                 adb,
@@ -706,6 +747,38 @@ class NoiceRepository:
             if self.snapshot_dir.exists():
                 shutil.rmtree(self.snapshot_dir)
             replacement.rename(self.snapshot_dir)
+        if fingerprint is not None:
+            fingerprint_file.write_text(fingerprint, encoding="utf-8")
+
+    @staticmethod
+    def _request_checkpoint(adb: str, serial: str) -> None:
+        subprocess.run(
+            [
+                adb, "-s", serial, "shell", "content", "call",
+                "--uri", SYNC_URI, "--method", "checkpoint", "--arg", "x",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+
+    @staticmethod
+    def _device_fingerprint(adb: str, serial: str) -> str | None:
+        result = subprocess.run(
+            [
+                adb, "-s", serial, "shell", "content", "call",
+                "--uri", SYNC_URI, "--method", "dbinfo", "--arg", "x",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=False,
+        )
+        if result.returncode != 0:
+            return None
+        match = re.search(r"data=([0-9-]+)", result.stdout)
+        return match.group(1) if match else None
 
     def _push_pending(self, serial: str) -> int:
         adb = shutil.which("adb")

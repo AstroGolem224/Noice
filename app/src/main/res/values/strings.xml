@@ -6,4 +6,270 @@
     <string name="widget_note_description">Normale Aufnahme in Noice starten</string>
     <string name="widget_dream_description">Traumaufnahme in Noice starten</string>
     <string name="widget_description">Öffnet Noice sichtbar für eine normale oder Traumaufnahme.</string>
+
+    <!-- Navigation -->
+    <string name="nav_collection">Sammlung</string>
+    <string name="nav_dreams">Träume</string>
+    <string name="nav_search">Suche</string>
+
+    <!-- Gemeinsame Aktionen -->
+    <string name="action_undo">Rückgängig</string>
+    <string name="action_cancel">Abbrechen</string>
+    <string name="action_ok">OK</string>
+    <string name="action_close">Schließen</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_confirm">Bestätigen</string>
+    <string name="action_apply">Übernehmen</string>
+    <string name="action_back">Zurück</string>
+    <string name="action_understood">Verstanden</string>
+    <string name="action_record">Aufnehmen</string>
+
+    <!-- Einträge -->
+    <string name="entry_deleted_message">„%1$s“ gelöscht</string>
+    <string name="entry_default_title">Eintrag</string>
+    <string name="entry_meta">%1$s · %2$s</string>
+    <string name="entry_archived_badge">ARCHIVIERT</string>
+    <string name="save_as_note">Als Notiz</string>
+    <string name="save_as_task">Als Task</string>
+    <string name="kind_inbox">Inbox</string>
+    <string name="kind_note">Notiz</string>
+    <string name="kind_task">Task</string>
+    <string name="kind_dream">Traum</string>
+    <string name="cd_toggle_done">Erledigt umschalten</string>
+    <string name="cd_edit">Bearbeiten</string>
+    <string name="cd_to_calendar">Zum Kalender</string>
+
+    <!-- Aufnahme -->
+    <string name="recording_error_title">Aufnahme nicht möglich</string>
+    <string name="recording_model_loading">Offline-Sprachmodell wird geladen …</string>
+    <string name="recording_privacy_hint">Kein Audio verlässt dein Gerät.</string>
+    <string name="recording_offline_chip">● Offline</string>
+    <string name="recording_paused">Aufnahme pausiert</string>
+    <string name="recording_listening">Ich höre zu …</string>
+    <string name="recording_resume">Aufnahme fortsetzen</string>
+    <string name="recording_pause">Aufnahme pausieren</string>
+    <string name="recording_stop">Aufnahme stoppen</string>
+    <string name="recording_resume_or_stop">Fortsetzen oder stoppen</string>
+    <string name="recording_pause_or_stop">Pausieren oder stoppen</string>
+
+    <!-- Gedanke prüfen (Draft) -->
+    <string name="review_title">Gedanke prüfen</string>
+    <string name="review_meta">%1$s · %2$s · %3$s</string>
+    <string name="review_discard">Verwerfen</string>
+    <string name="field_title">Titel</string>
+    <string name="field_text">Text</string>
+    <string name="filler_check">Füllwörter prüfen</string>
+    <string name="filler_undo">Bereinigung rückgängig</string>
+    <string name="show_corrected">Korrigierten Text zeigen</string>
+    <string name="show_raw">Live-Rohtext zeigen</string>
+    <string name="raw_transcript">Live-Rohtext</string>
+    <string name="corrected_transcript">Korrigiertes Transkript</string>
+    <string name="filler_dialog_title">Füllwörter entfernen?</string>
+    <string name="filler_preview">Vorschau</string>
+    <string name="filler_raw_hint">Der Live-Rohtext bleibt unverändert.</string>
+
+    <!-- Datumsabschnitte -->
+    <string name="date_today">Heute</string>
+    <string name="date_yesterday">Gestern</string>
+
+    <!-- Home -->
+    <string name="home_tagline">Privat · offline</string>
+    <string name="cd_record_dream">Traum aufnehmen</string>
+    <string name="inbox_title">Deine Voice Inbox</string>
+    <string name="inbox_subtitle">Neue Gedanken warten hier auf ihre Einordnung.</string>
+    <string name="inbox_empty">Noch ist es angenehm still.\nNimm deinen ersten Gedanken auf.</string>
+    <string name="dreams_title">Traumtagebuch</string>
+    <string name="dreams_subtitle">Getrennt von Notizen, Tasks und Inbox.</string>
+    <string name="dreams_empty">Noch keine Träume festgehalten.</string>
+
+    <!-- Sammlung -->
+    <string name="notes_label">Notizen</string>
+    <string name="tasks_label">Tasks</string>
+    <string name="notes_subtitle">Gedanken, Ideen und Beobachtungen.</string>
+    <string name="tasks_subtitle">Erledigen, ohne Erinnerungslärm.</string>
+    <string name="notes_empty">Noch keine Notizen.</string>
+    <string name="tasks_empty">Keine offenen Gedanken in Task-Form.</string>
+
+    <!-- Suche -->
+    <string name="search_placeholder">Gedanken durchsuchen</string>
+    <string name="search_title">Lokale Suche</string>
+    <plurals name="search_results">
+        <item quantity="one">%d Treffer</item>
+        <item quantity="other">%d Treffer</item>
+    </plurals>
+    <string name="search_working">Lokale Suche und Indexierung laufen …</string>
+    <string name="search_semantic">Semantisch und lexikalisch · vollständig offline</string>
+    <string name="search_model_ready">Lokales Modell bereit · keine passenden Semantiktreffer</string>
+    <string name="search_text_only">Textsuche · Semantikmodell nicht installiert</string>
+    <string name="search_empty_prompt">Wonach suchst du?</string>
+    <string name="search_no_results">Dazu habe ich noch nichts gehört.</string>
+
+    <!-- Kalender -->
+    <string name="calendar_dialog_title">Task zum Kalender</string>
+    <string name="calendar_dialog_text">Noice öffnet den Systemkalender mit Titel und Text. Du wählst dort Kalender und Zeit selbst. Noice setzt keine Erinnerung; der gewählte Kalender kann unabhängig von Noice synchronisiert werden.</string>
+    <string name="calendar_not_found">Keine Kalender-App gefunden.</string>
+    <string name="calendar_open">Kalender öffnen</string>
+
+    <!-- Datensicherung -->
+    <string name="backup_title">Offline-Datensicherung</string>
+    <string name="backup_restore_title">Sicherung wiederherstellen</string>
+    <string name="backup_restore_summary">%1$d Einträge und %2$d Datensätze geprüft. %3$d vorhandene IDs überschneiden sich.</string>
+    <string name="backup_merge_safe">Sicher zusammenführen</string>
+    <string name="backup_replace_all">Alles ersetzen</string>
+    <string name="backup_done_title">Fertig</string>
+    <string name="backup_failed_title">Datensicherung fehlgeschlagen</string>
+    <string name="backup_export">Exportieren</string>
+    <string name="backup_restore">Wiederherstellen</string>
+    <string name="cd_backup_export">Sicherung exportieren</string>
+
+    <!-- Export -->
+    <string name="export_title">Text exportieren</string>
+    <string name="export_text">Wähle ein portables Dateiformat.</string>
+    <string name="export_format_markdown">Markdown</string>
+
+    <!-- Einstellungen -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_subtitle">Lokale Modelle, Cloud-AI und Daten</string>
+    <string name="settings_speaker_title">Sprecher unterscheiden</string>
+    <string name="settings_speaker_subtitle">Optional · lokal mit %1$s</string>
+    <string name="settings_speaker_description">Ordnet erkannte Sprachabschnitte anonym als Sprecher 1, Sprecher 2 usw. zu. Parakeet bleibt allein für die Transkription zuständig.</string>
+    <string name="speaker_download_progress">TitaNet wird geprüft und installiert · %1$d %%</string>
+    <string name="speaker_model_download">Modell laden · 40,3 MB</string>
+    <string name="speaker_model_installed">Modell installiert · zusätzlicher RAM wird nur während einer Aufnahme verwendet.</string>
+    <string name="speaker_audio_hint">Noice hält dafür ein rollierendes Audiofenster von zwei Sekunden im Arbeitsspeicher. Audio wird nicht gespeichert.</string>
+
+    <!-- Cloud-AI -->
+    <string name="settings_cloud_title">Optionale Cloud-AI</string>
+    <string name="cloud_not_configured">Nicht eingerichtet · lokale KI bleibt Standard</string>
+    <string name="settings_cloud_description">Cloud-AI wird nur für eine einzelne Frage verwendet, wenn du sie im Notizgespräch ausdrücklich aktivierst.</string>
+    <string name="cloud_configure_action">Anbieter, Modell und API-Key</string>
+    <string name="cloud_dialog_intro">Lokal bleibt Standard. Ein Cloud-Anbieter wird nur verwendet, wenn du im Notizgespräch „Cloud-AI“ aktivierst.</string>
+    <string name="cloud_model_section">Modell</string>
+    <string name="cloud_model_name_label">Modellname</string>
+    <string name="cloud_api_key_new">Neuer API-Key (leer = bestehenden behalten)</string>
+    <string name="cloud_api_key">API-Key</string>
+    <string name="cloud_key_delete">Gespeicherten Schlüssel löschen</string>
+    <string name="cloud_key_security_note">Schlüssel werden mit Android Keystore verschlüsselt und nicht in Noice-Backups exportiert. Das schützt ruhende Daten, aber nicht ein entsperrtes oder kompromittiertes Gerät. Anbieter können übertragene Inhalte gemäß ihren eigenen Bedingungen verarbeiten.</string>
+
+    <!-- Notizgespräch -->
+    <string name="chat_title">Mit der Notiz sprechen</string>
+    <string name="chat_close">Gespräch schließen</string>
+    <string name="chat_intro">Stelle eine Frage, prüfe eine Annahme oder entwickle die Notiz im Gespräch weiter. Der Verlauf wird bei dieser Notiz gespeichert.</string>
+    <string name="chat_you">Du</string>
+    <string name="chat_ai">KI</string>
+    <string name="chat_backend_cloud">%1$s · %2$s · Cloud</string>
+    <string name="chat_backend_local">Gemma 4 E2B · lokal</string>
+    <string name="chat_thinking_cloud">Cloud-AI antwortet</string>
+    <string name="chat_thinking_local">Gemma antwortet</string>
+    <string name="chat_thinking_elapsed">%1$s … %2$d s</string>
+    <string name="chat_cloud_toggle">Cloud-AI</string>
+    <string name="chat_cloud_off">Aus · Gemma bleibt lokal</string>
+    <string name="chat_cloud_disclosure">Cloud-AI überträgt den Notiztext, deine Frage und den bisherigen Gesprächsverlauf an %1$s.</string>
+    <string name="chat_input_label">Frage oder Gesprächsbeitrag</string>
+    <string name="chat_send">Frage senden</string>
+    <string name="chat_clear_history">Verlauf löschen</string>
+    <string name="chat_back_to_note">Zurück zur Notiz</string>
+    <string name="chat_clear_title">Gesprächsverlauf löschen?</string>
+    <string name="chat_clear_text">Alle Fragen und Antworten zu dieser Notiz werden dauerhaft gelöscht.</string>
+
+    <!-- Lokale Intelligenz / KI-Aktionen -->
+    <string name="ai_section_title">Lokale Intelligenz</string>
+    <string name="ai_section_subtitle">Erzeugt getrennte, gespeicherte Inhalte</string>
+    <string name="cd_offline">Vollständig offline</string>
+    <string name="ai_ask_question">Frage zur Notiz stellen</string>
+    <string name="ai_suggestions_title">Passende nächste Schritte</string>
+    <string name="ai_summary_title">Kurzfassung</string>
+    <string name="ai_ideas_title">Ideen</string>
+    <string name="ai_decision_title">Entscheidung strukturieren</string>
+    <string name="ai_condense_title">Mehrere Gedanken verdichten</string>
+    <string name="ai_condense_subtitle">Wähle bewusst bis zu sieben weitere Notizen oder aufgenommene Ideen.</string>
+    <string name="ai_condense_choose_sources">Quellen auswählen</string>
+    <string name="ai_feature_failed">%1$s fehlgeschlagen</string>
+    <string name="ai_status_offline_hint">Vollständig offline · Original unverändert</string>
+
+    <!-- Gespeicherte KI-Inhalte -->
+    <string name="ai_saved_title">Gespeicherte KI-Inhalte</string>
+    <string name="ai_saved_empty">Noch keine Kurzfassungen, Vorschläge oder Essenzen.</string>
+    <string name="ai_essence_title">Verdichtete Essenz</string>
+    <string name="ai_saved_hint">Lokal gespeichert · zum Öffnen tippen</string>
+    <string name="ai_saved_delete">Gespeicherten KI-Inhalt löschen</string>
+    <string name="essence_keep">Behalten</string>
+    <string name="essence_undo">Undo</string>
+    <string name="essence_merge">Zusammenführen</string>
+    <string name="essence_archive">Archivieren</string>
+    <string name="cleanup_confirm_title">Aktion bestätigen</string>
+    <string name="cleanup_keep">Die Essenz und alle Quellen bleiben getrennt und unverändert.</string>
+    <string name="cleanup_merge">Die separate Essenz bleibt erhalten. Alle Quellen werden archiviert, nicht gelöscht.</string>
+    <string name="cleanup_archive">Alle Quellen dieser Essenz werden archiviert, nicht gelöscht.</string>
+
+    <!-- Gedankenstrukturen -->
+    <string name="workspaces_title">Gedankenstrukturen</string>
+    <string name="workspaces_empty">Noch keine Gedankenlandkarte oder Entscheidungsstruktur.</string>
+    <string name="workspace_decision">Entscheidungsstruktur</string>
+    <string name="workspace_brainstorm">Gedankenlandkarte</string>
+    <string name="workspace_open_hint">Tippen zum Öffnen</string>
+    <string name="workspace_delete">Gespeicherte Gedankenstruktur löschen</string>
+    <string name="workspace_decision_hint">Lokaler Entscheidungsbaum · dauerhaft gespeichert · die KI trifft keine Entscheidung.</string>
+    <string name="workspace_brainstorm_hint">Lokale Gedankenlandkarte · dauerhaft gespeichert · jeder Beitrag bleibt gekennzeichnet.</string>
+    <string name="workspace_outline">Gliederung</string>
+    <string name="workspace_map">Karte</string>
+    <string name="workspace_own_option">Eigene Option</string>
+    <string name="workspace_add_option">Nutzeroption ergänzen</string>
+    <string name="markdown_hide">Markdown ausblenden</string>
+    <string name="markdown_show">Markdown anzeigen</string>
+    <string name="markdown_export">Markdown exportieren</string>
+
+    <!-- Gedankenlandkarte -->
+    <string name="map_hint">Mit zwei Fingern zoomen · ziehen zum Verschieben · KI/Nutzer und Annahmestatus stehen auf jeder Karte.</string>
+    <string name="map_node_user">Nutzer</string>
+    <string name="map_node_accepted">angenommen</string>
+    <string name="map_node_rejected">verworfen</string>
+    <string name="map_reset_view">Ansicht zurücksetzen</string>
+
+    <!-- Knoten-Editor -->
+    <string name="node_origin_ai">KI-Vorschlag</string>
+    <string name="node_origin_user">Nutzerbeitrag</string>
+    <string name="node_accepted">Angenommen</string>
+    <string name="node_rejected">Verworfen</string>
+    <string name="node_text_label">Knotentext</string>
+    <string name="node_text_save">Text speichern</string>
+    <string name="idea_refining">Idee wird raffiniert …</string>
+    <string name="idea_refine">Idee raffinieren</string>
+    <string name="criterion_weight_label">Gewicht 0–100</string>
+    <string name="criterion_set">Setzen</string>
+    <string name="criterion_weight_hint">Nur gespeichert und angezeigt; keine automatische Rangfolge.</string>
+
+    <!-- Editor -->
+    <string name="editor_title">Eintrag bearbeiten</string>
+    <string name="editor_close">Editor schließen</string>
+    <string name="editor_mark_important">Auswahl als wichtig markieren</string>
+    <string name="mark_orphaned">Nicht mehr gefunden: %1$s</string>
+    <string name="mark_ambiguous">Prüfen: %1$s</string>
+    <string name="mark_important">Wichtig: %1$s</string>
+    <string name="mark_remove">Markierung entfernen</string>
+
+    <!-- Bearbeitungs-Historie -->
+    <string name="history_button">Verlauf</string>
+    <string name="history_title">Bearbeitungsverlauf</string>
+    <string name="history_diff_title">Änderungen seit dieser Version</string>
+    <string name="history_empty">Noch keine früheren Versionen vorhanden. Sie entstehen beim manuellen Bearbeiten.</string>
+    <string name="history_back">Zurück zur Übersicht</string>
+    <string name="history_legend_added">Hinzugefügt</string>
+    <string name="history_legend_removed">Entfernt</string>
+
+    <!-- Verdichten -->
+    <string name="condense_title">Gedanken verdichten</string>
+    <string name="condense_sources_count">%1$d von maximal %2$d Quellen</string>
+    <string name="condense_base_note">Ausgangsnotiz · immer enthalten</string>
+    <string name="condense_fixed">Fest ausgewählt</string>
+    <string name="condense_search_label">Notizen und Ideen durchsuchen</string>
+    <string name="condense_hint">Wähle mindestens eine weitere Quelle. Ausgewählte Einträge stehen oben.</string>
+    <string name="condense_no_candidates">Keine weiteren geeigneten Einträge vorhanden.</string>
+    <string name="condense_no_match">Keine passenden Einträge gefunden.</string>
+    <string name="condense_add_source">Weitere Quelle wählen</string>
+    <plurals name="condense_action">
+        <item quantity="one">%d Quelle verdichten</item>
+        <item quantity="other">%d Quellen verdichten</item>
+    </plurals>
 </resources>

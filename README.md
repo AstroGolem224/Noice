@@ -42,6 +42,10 @@ Task oder Traum.
   Parakeet-Transkript bleiben unverändert.
 - Inbox, Notizen, Tasks und Träume sowie offene/erledigte Tasks,
   gesprochene Task-Präfixe und eine eigene Traumaufnahme.
+- Löschen mit Rückgängig-Fenster: Einträge werden erst nach zehn Sekunden
+  endgültig entfernt, bis dahin holt sie eine Snackbar zurück.
+- Anruf-robuste Aufnahme: Bei Verlust des Audio-Fokus pausiert die Aufnahme
+  selbständig; das Display bleibt währenddessen aktiv.
 - Android-Widget für normale oder Traum-Sofortaufnahme. Die Aufnahme beginnt
   erst in der sichtbaren App.
 - Wichtige Textstellen mit robusten Textankern, Fettdarstellung in beiden Apps
