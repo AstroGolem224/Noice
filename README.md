@@ -48,6 +48,13 @@ Task oder Traum.
   selbständig; das Display bleibt währenddessen aktiv.
 - Android-Widget für normale oder Traum-Sofortaufnahme. Die Aufnahme beginnt
   erst in der sichtbaren App.
+- Teilen-Einstieg für Klartext: Geteilter Text landet als vorbefüllter
+  Inbox-Entwurf im bestehenden Entwurfsdialog.
+- Quick-Settings-Kachel für die normale Aufnahme: Sie öffnet nur die
+  sichtbare App, keine Hintergrundaufnahme.
+- Lokale Vorlese-Funktion im Editor: Titel und Text werden mit installierten
+  Offline-Stimmen vorgelesen, mit Abschnittsfortschritt und deutschen
+  Fehlermeldungen bei fehlender Engine oder Stimme.
 - Wichtige Textstellen mit robusten Textankern, Fettdarstellung in beiden Apps
   und Markdown-Export.
 - Versionierte ZIP-Datensicherung mit Manifest, Prüfsummen, Validierung,

@@ -60,4 +60,8 @@ object Limits {
     // Bearbeitungs-Historie (data/EntryRepository.kt)
     /** Ringpuffer-Größe der Bearbeitungs-Historie je Eintrag (P33). */
     const val MAX_REVISIONS_PER_ENTRY = 10
+
+    // Sprachausgabe (tts/NoiceSpeaker.kt, tts/UtteranceSplitter.kt)
+    /** Maximallänge einer TTS-Utterance; längere Texte werden an Satzgrenzen geteilt (P47). */
+    const val TTS_MAX_UTTERANCE_CHARS = 3_500
 }

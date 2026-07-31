@@ -65,6 +65,10 @@ import de.noice.app.ui.workspace.WorkspaceGraphMap
 import de.noice.app.ui.workspace.WorkspaceNodeEditor
 import java.time.LocalDate
 
+// Die Komplexitäts-Fundstelle war signaturbasiert in der Detekt-Baseline;
+// mit den neuen Share-Target-Parametern (P46) greift der Baseline-Eintrag
+// nicht mehr, daher hier die fachlich gleiche Unterdrückung als Annotation.
+@Suppress("CyclomaticComplexMethod")
 @Composable
 fun NoiceApp(
     captureViewModel: CaptureViewModel = viewModel(),
@@ -77,6 +81,8 @@ fun NoiceApp(
     settingsViewModel: SettingsViewModel = viewModel(),
     initialCaptureKind: EntryKind? = null,
     onInitialCaptureConsumed: () -> Unit = {},
+    initialSharedText: String? = null,
+    onInitialSharedTextConsumed: () -> Unit = {},
 ) {
     val captureState by captureViewModel.captureState.collectAsStateWithLifecycle()
     val entries by entryListViewModel.entries.collectAsStateWithLifecycle()
@@ -164,6 +170,13 @@ fun NoiceApp(
         initialCaptureKind?.let { kind ->
             onInitialCaptureConsumed()
             beginCapture(kind)
+        }
+    }
+
+    LaunchedEffect(initialSharedText) {
+        initialSharedText?.let { text ->
+            onInitialSharedTextConsumed()
+            captureViewModel.receiveSharedText(text)
         }
     }
 

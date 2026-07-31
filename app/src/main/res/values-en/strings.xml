@@ -272,4 +272,16 @@
         <item quantity="one">Condense %d source</item>
         <item quantity="other">Condense %d sources</item>
     </plurals>
+
+    <!-- Quick settings tile -->
+    <string name="tile_capture_label">Capture note</string>
+
+    <!-- Local read-aloud -->
+    <string name="tts_play">Read entry aloud</string>
+    <string name="tts_stop">Stop reading</string>
+    <string name="tts_hint">Reads title and text locally</string>
+    <string name="tts_progress">Part %1$d of %2$d</string>
+    <string name="tts_error_no_engine">No text-to-speech engine found. Please install or enable a TTS engine in the system settings.</string>
+    <string name="tts_error_no_voice">No offline voice installed for this language. Please download the voice data in the text-to-speech settings.</string>
+    <string name="tts_error_failed">Text-to-speech stopped unexpectedly.</string>
 </resources>

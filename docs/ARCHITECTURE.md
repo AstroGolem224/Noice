@@ -15,7 +15,10 @@ Explizite Bearbeitungen werden über den mit der Debug-/DUMP-Berechtigung
 geschützten `NoiceSyncProvider` an Android zurückgegeben. Schreibzugriffe
 laufen über das `EntryRepository`, das Mark-Neuverankerung und Entry-Update
 in einer Room-Transaktion bündelt; veraltete Änderungen werden als `stale`
-abgewiesen.
+abgewiesen. Zusätzlich fordert die Desktop-App vor dem Snapshot per
+`checkpoint`-Methode einen WAL-Checkpoint an und vergleicht einen
+`dbinfo`-Fingerabdruck; unveränderte Datenbestände werden nicht erneut
+übertragen.
 
 ## Capture- und STT-Pipeline
 
@@ -45,6 +48,11 @@ aktiv.
 Das AppWidget startet eine explizite sichtbare Activity für eine normale oder
 eine Traumaufnahme. Es nimmt niemals im Hintergrund auf und benötigt daher
 weder Mikrofon-Foreground-Service noch dauerhafte Systembenachrichtigung.
+Die Quick-Settings-Kachel folgt demselben Muster und öffnet nur die
+Aufnahme-Activity. Geteilter Text (`ACTION_SEND`) landet als vorbefüllter
+Inbox-Entwurf. Vorlesen erfolgt lokal über die System-TTS
+(`NoiceSpeaker`, satzweise Utterances, Sprache aus dem Eintrag); Audio wird
+weiterhin nicht gespeichert.
 
 ### Optionale Sprecherzuordnung mit TitaNet
 
@@ -109,6 +117,12 @@ Vor jeder anstehenden Migration legt die App automatisch einen internen Dump
 der Datenbank (inklusive WAL/SHM) unter `files/pre-migration/` ab; nur die
 neuesten Dumps bleiben erhalten. Ein Migrationsketten-Test zieht eine
 v1-Datenbank probehalber bis v5 hoch.
+
+Room-Schema 7 enthält zusätzlich `capture_drafts` für flüchtige
+Aufnahme-Entwürfe gegen Prozess-Tod (segmentweise persistiert, beim Start
+direkt als Entwurf restauriert) und `entry_revisions` für bis zu zehn
+vorherige Stände manueller lokaler Edits mit Wort-Diff-Ansicht im Editor.
+Beide Tabellen sind bewusst nicht Teil des Backups.
 
 Room-Schema 4 enthält:
 

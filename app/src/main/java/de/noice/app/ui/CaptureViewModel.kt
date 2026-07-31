@@ -202,6 +202,10 @@ internal class RecorderSession {
     }
 }
 
+// Der Share-Target-Einstieg (P46) bringt die Klasse auf elf öffentliche
+// Funktionen – eine über dem Detekt-Schwellwert; Aufsplitten des ohnehin
+// schlanken Aufnahme-ViewModels wäre hier künstlich.
+@Suppress("TooManyFunctions")
 class CaptureViewModel(
     application: Application,
     clock: AppClock = AppClock.SYSTEM,
@@ -248,6 +252,31 @@ class CaptureViewModel(
         if (_captureState.value is CaptureState.Idle || _captureState.value is CaptureState.Error) {
             _language.value = language
         }
+    }
+
+    /**
+     * Share-Target (P46): Über „Teilen“ empfangener Text wird als Inbox-
+     * Entwurf vorbefüllt und landet im bestehenden Draft-Screen. Läuft
+     * bereits eine Aufnahme oder ein Entwurf, wird der Text verworfen,
+     * statt den aktuellen Zustand zu überschreiben.
+     */
+    fun receiveSharedText(text: String) {
+        if (_captureState.value !is CaptureState.Idle &&
+            _captureState.value !is CaptureState.Error
+        ) return
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        captureStateValue = CaptureState.Draft(
+            CaptureDraft(
+                title = suggestedTitle(trimmed, _language.value),
+                transcript = trimmed,
+                rawTranscript = trimmed,
+                processingModel = "Geteilter Text",
+                language = _language.value,
+                durationMs = 0,
+                kind = EntryKind.INBOX,
+            ),
+        )
     }
 
     fun startRecording(kind: EntryKind = EntryKind.INBOX) {

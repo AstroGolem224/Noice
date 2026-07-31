@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -31,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,6 +48,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.noice.app.NoiceApplication
 import de.noice.app.R
 import de.noice.app.data.CleanupActionType
 import de.noice.app.data.DerivedTextEntity
@@ -51,6 +57,8 @@ import de.noice.app.data.EntryEntity
 import de.noice.app.data.EntryMarkEntity
 import de.noice.app.data.EntryRevisionEntity
 import de.noice.app.data.WorkspaceEntity
+import de.noice.app.tts.TtsErrorReason
+import de.noice.app.tts.TtsState
 import de.noice.app.ui.GlassPane
 import de.noice.app.ui.entryKindLabel
 
@@ -104,6 +112,15 @@ internal fun EditEntryDialog(
         mutableStateOf<Pair<DerivedTextEntity, CleanupActionType>?>(null)
     }
     var showHistory by remember(entry.id) { mutableStateOf(false) }
+    // Lokale Vorlese-Funktion (P47): Der Speaker gehört dem AppContainer;
+    // der Dialog sammelt nur den Status und stoppt die Ausgabe beim Schließen.
+    val speaker = remember {
+        (context.applicationContext as NoiceApplication).container.noiceSpeaker
+    }
+    val ttsState by speaker.state.collectAsStateWithLifecycle()
+    DisposableEffect(Unit) {
+        onDispose { speaker.stop() }
+    }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -180,6 +197,11 @@ internal fun EditEntryDialog(
                         .fillMaxWidth()
                         .height(240.dp),
                     label = { Text(stringResource(R.string.field_text)) },
+                )
+                TtsControl(
+                    state = ttsState,
+                    onSpeak = { speaker.speak("$title. ${transcript.text}", entry.language) },
+                    onStop = speaker::stop,
                 )
                 OutlinedButton(
                     onClick = {
@@ -322,5 +344,62 @@ internal fun EditEntryDialog(
                 }
             },
         )
+    }
+}
+
+/**
+ * Play/Stop-Steuerung der lokalen Vorlese-Funktion (P47, Hot-Glass, 48-dp-
+ * Ziel). Bei fehlender TTS-Engine ist der Button deaktiviert und erklärt den
+ * Grund; andere Fehler (z. B. fehlende Offline-Stimme) werden als Text gezeigt,
+ * ohne den Button dauerhaft zu sperren.
+ */
+@Composable
+private fun TtsControl(
+    state: TtsState,
+    onSpeak: () -> Unit,
+    onStop: () -> Unit,
+) {
+    val playing = state is TtsState.Speaking
+    val engineMissing = (state as? TtsState.Error)?.reason == TtsErrorReason.NO_ENGINE
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        IconButton(
+            onClick = { if (playing) onStop() else onSpeak() },
+            enabled = !engineMissing,
+            modifier = Modifier.size(48.dp),
+        ) {
+            Icon(
+                if (playing) Icons.Default.Stop else Icons.Default.PlayArrow,
+                contentDescription = stringResource(
+                    if (playing) R.string.tts_stop else R.string.tts_play,
+                ),
+            )
+        }
+        when (state) {
+            is TtsState.Speaking -> Text(
+                stringResource(R.string.tts_progress, state.utteranceIndex, state.utteranceCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+            is TtsState.Error -> Text(
+                stringResource(
+                    when (state.reason) {
+                        TtsErrorReason.NO_ENGINE -> R.string.tts_error_no_engine
+                        TtsErrorReason.LANGUAGE_UNAVAILABLE -> R.string.tts_error_no_voice
+                        TtsErrorReason.SYNTHESIS_FAILED -> R.string.tts_error_failed
+                    },
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            TtsState.Idle -> Text(
+                stringResource(R.string.tts_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
     }
 }

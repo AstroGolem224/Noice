@@ -4,6 +4,10 @@ Split out of ``main_window.py`` to keep each module small. The mixin expects
 the widgets created in ``MainWindow._build_ui`` and operates on the same
 attributes (``all_notes``, ``repository``, ``note_list`` …), so it can only be
 used as a base class of ``MainWindow``.
+
+Deliberately no text-to-speech here (P47): read-aloud lives only in the
+Android app on top of the system TTS engine; the desktop app stays free of a
+Qt-Speech/espeak dependency.
 """
 
 from __future__ import annotations

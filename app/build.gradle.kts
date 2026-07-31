@@ -6,6 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
     id("io.gitlab.arturbosch.detekt")
+    id("app.cash.paparazzi")
+    id("androidx.baselineprofile")
 }
 
 android {
@@ -56,6 +58,13 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_17)
     }
+}
+
+// P18: Compose-Compiler-Metriken für das Stabilitäts-Audit
+// (Berichte unter app/build/compose_reports und compose_metrics).
+composeCompiler {
+    reportsDestination = layout.buildDirectory.dir("compose_reports")
+    metricsDestination = layout.buildDirectory.dir("compose_metrics")
 }
 
 ksp {

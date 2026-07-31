@@ -14,8 +14,14 @@ Phase 2 komplett (11, 2, 1, 9, 16, 10), aus Phase 3: 22, 21, 24, 25, 26;
 aus Phase 4: 27, 28, 29, 30, 31, 32 (als Undo-Snackbar), 34, 35, 36, 37,
 38; aus Phase 5: 40 (Robolectric-Basis + EntryListViewModel-Tests), 41, 44.
 Vertagt: 20 (FTS5 – nach 21/22 geringer Nutzen bei realem Schema-Risiko,
-wieder aufgreifen, wenn Eintragszahlen es messbar machen). Offen: 18, 19,
-33, 42, 46, 47.
+wieder aufgreifen, wenn Eintragszahlen es messbar machen).
+Nachtrag (31. Juli, abends): 33 (Revisions-Historie + Wort-Diff, Room v7),
+46 (Share-Target + Quick-Settings-Tile), 47 (lokale TTS-Vorlesefunktion),
+42 (Paparazzi, 3 Snapshots), 18 (Audit: 32/32 restartable Composables sind
+skippable, keine instabilen Hot Paths) umgesetzt; 19 vorbereitet
+(:baselineprofile-Modul + Generator + R8 Full Mode), die Profil-Generierung
+scheitert am geräteseitigen INSTALL_FAILED_USER_RESTRICTED und läuft über
+den CI-Emulator, sobald er grün ist.
 
 ---
 

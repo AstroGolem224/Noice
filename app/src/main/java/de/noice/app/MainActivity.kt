@@ -12,16 +12,19 @@ import de.noice.app.ui.theme.NoiceTheme
 
 class MainActivity : ComponentActivity() {
     private val pendingCapture = mutableStateOf<EntryKind?>(null)
+    private val pendingSharedText = mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingCapture.value = CaptureLaunchRequest.parse(intent.getStringExtra(EXTRA_CAPTURE_KIND))
+        handleIntent(intent)
         enableEdgeToEdge()
         setContent {
             NoiceTheme {
                 NoiceApp(
                     initialCaptureKind = pendingCapture.value,
                     onInitialCaptureConsumed = { pendingCapture.value = null },
+                    initialSharedText = pendingSharedText.value,
+                    onInitialSharedTextConsumed = { pendingSharedText.value = null },
                 )
             }
         }
@@ -30,9 +33,19 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        handleIntent(intent)
+    }
+
+    /**
+     * Einzige Auswertestelle für eingehende Intents (onCreate und onNewIntent,
+     * launchMode singleTop): Widget-/Kachel-Aufnahmewunsch und per „Teilen“
+     * empfangener Text werden als einmalige Startwerte an die UI gereicht.
+     */
+    private fun handleIntent(intent: Intent?) {
         pendingCapture.value = CaptureLaunchRequest.parse(
-            intent.getStringExtra(EXTRA_CAPTURE_KIND),
+            intent?.getStringExtra(EXTRA_CAPTURE_KIND),
         )
+        pendingSharedText.value = SharedTextRequest.extract(intent)
     }
 
     companion object {
@@ -46,4 +59,17 @@ internal object CaptureLaunchRequest {
         EntryKind.DREAM.name -> EntryKind.DREAM
         else -> null
     }
+}
+
+/**
+ * Wertet `ACTION_SEND`-Intents (Share-Target, P46) aus. Nur nicht-leerer
+ * Klartext wird zum Inbox-Entwurf; alles andere wird ignoriert.
+ */
+internal object SharedTextRequest {
+    fun extract(intent: Intent?): String? = intent
+        ?.takeIf { it.action == Intent.ACTION_SEND }
+        ?.takeIf { it.type?.startsWith("text/") == true }
+        ?.getStringExtra(Intent.EXTRA_TEXT)
+        ?.trim()
+        ?.takeIf(String::isNotEmpty)
 }

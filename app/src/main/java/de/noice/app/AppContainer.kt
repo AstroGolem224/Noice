@@ -8,6 +8,7 @@ import de.noice.app.data.EntryRepository
 import de.noice.app.search.LocalSemanticSearch
 import de.noice.app.speaker.SpeakerSettingsStateHolder
 import de.noice.app.speaker.SpeakerSettingsStore
+import de.noice.app.tts.NoiceSpeaker
 import de.noice.app.ui.AiRunController
 import de.noice.app.ui.AiStateHolder
 
@@ -33,9 +34,13 @@ class AppContainer(private val app: NoiceApplication) {
     val aiStateHolder by lazy { AiStateHolder() }
     val speakerStateHolder by lazy { SpeakerSettingsStateHolder(app, speakerSettings) }
 
+    /** Lokale Vorlese-Funktion (P47); wird hier mit dem Container beendet. */
+    val noiceSpeaker by lazy { NoiceSpeaker(app) }
+
     /** Prozess-Ende-Aufräumen; Gemma entlädt sich zusätzlich selbst warm. */
     fun close() {
         runCatching { aiFeatureService.close() }
         runCatching { semanticSearch.close() }
+        runCatching { noiceSpeaker.shutdown() }
     }
 }

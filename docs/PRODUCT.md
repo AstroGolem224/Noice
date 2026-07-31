@@ -27,6 +27,10 @@ optional und ausdrücklich an einen selbst konfigurierten Anbieter gehen.
 
 - Live-/Near-Live-Aufnahme mit Parakeet, Qualitätsanzeige und Pause/Fortsetzen
 - normale und dedizierte Traumaufnahme aus App und Widget
+- Share-Target für Klartext: Geteilter Text landet als Inbox-Entwurf im
+  bestehenden Entwurfsdialog
+- Quick-Settings-Kachel startet die sichtbare normale Aufnahme (kein
+  Hintergrund-Mikrofon)
 - Inbox, Notizen, offene/erledigte Tasks und separates Traumtagebuch
 - deterministische deutsche und englische Task-Präfixe
 - editierbarer Titel und Text neben dem unveränderten Rohtranskript
@@ -43,6 +47,8 @@ optional und ausdrücklich an einen selbst konfigurierten Anbieter gehen.
   Typografie und mindestens 48 dp großen Interaktionszielen
 - lokale Textsuche und Typfilter
 - wichtige Textstellen in Android und Desktop
+- lokale Vorlese-Funktion im Android-Editor (Titel und Text, installierte
+  Offline-Stimmen, Abschnittsfortschritt; Desktop bewusst ohne TTS)
 - Markdown- und Plaintext-Export
 - Desktop-Hauptfenster und unabhängiges Always-on-top Mini-Overlay mit
   Doppelklick-Navigation zur gewählten Notiz
@@ -113,6 +119,8 @@ nachrichtenbezogene Cloud-Opt-in und einen Verweis zu den Einstellungen.
 | F14 – Bereinigen und verdichten | Umgesetzt mit manueller Mehrfachauswahl, semantischer Kandidatenbildung, Provenienz, Quellansicht, Bestätigung, Archivierung und vollständigem Undo |
 | F15 – Lokale Kalenderintegration | Sicherer MVP über Systemdialog umgesetzt |
 | F16 – Notizgespräch und optionale Cloud-AI | Umgesetzt mit lokalem Standard, vier Cloud-Anbietern, Modellwahl, verschlüsselten Schlüsseln und gespeichertem Verlauf |
+| F17 – Share-Target und Quick-Settings-Kachel | Umgesetzt: Geteilter Klartext wird Inbox-Entwurf; die Kachel öffnet die sichtbare Aufnahme |
+| F18 – Lokale Vorlese-Funktion | Umgesetzt auf Android über die System-TTS mit Offline-Stimmen; Desktop bewusst ohne TTS |
 
 F12 und F13 sind editierbare, räumlich darstellbare Workspaces. F14 löscht
 Quellen nie und verändert ihren Archivstatus ausschließlich nach Bestätigung;

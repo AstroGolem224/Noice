@@ -272,4 +272,16 @@
         <item quantity="one">%d Quelle verdichten</item>
         <item quantity="other">%d Quellen verdichten</item>
     </plurals>
+
+    <!-- Quick-Settings-Kachel -->
+    <string name="tile_capture_label">Notiz aufnehmen</string>
+
+    <!-- Lokale Vorlese-Funktion -->
+    <string name="tts_play">Eintrag vorlesen</string>
+    <string name="tts_stop">Vorlesen stoppen</string>
+    <string name="tts_hint">Liest Titel und Text lokal vor</string>
+    <string name="tts_progress">Abschnitt %1$d von %2$d</string>
+    <string name="tts_error_no_engine">Keine Sprachausgabe-Engine gefunden. Bitte installiere oder aktiviere eine TTS-Engine in den Systemeinstellungen.</string>
+    <string name="tts_error_no_voice">Keine Offline-Stimme für diese Sprache installiert. Bitte lade die Sprachdaten in den Sprachausgabe-Einstellungen herunter.</string>
+    <string name="tts_error_failed">Die Sprachausgabe wurde unerwartet beendet.</string>
 </resources>

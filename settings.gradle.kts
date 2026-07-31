@@ -16,4 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Noice"
 include(":app")
+include(":baselineprofile")
 
