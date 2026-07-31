@@ -32,7 +32,7 @@ class EntryRepositoryTest {
     fun updateEntryReanchorsMarksAndUpdatesAtomically() = runBlocking {
         val entry = sampleEntry()
         database.entryDao().insert(entry)
-        val anchor = TextMarkAnchors.create(entry.transcript, 6, 11)
+        val anchor = TextMarkAnchors.create(entry.transcript, 6, 10)
         database.featureDao().upsertMark(
             EntryMarkEntity(
                 entryId = entry.id,

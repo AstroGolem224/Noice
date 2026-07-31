@@ -1,6 +1,8 @@
 package de.noice.app.data
 
 import androidx.room.testing.MigrationTestHelper
+import androidx.sqlite.db.SupportSQLiteDatabase
+import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,7 +16,7 @@ import org.junit.runner.RunWith
 /**
  * Zieht eine Datenbank vom Ur-Schema v1 durch alle Migrationen bis v7.
  * Für v1 existiert keine exportierte Schema-JSON mehr, daher wird die
- * Tabelle hier manuell im damaligen Format angelegt; die Validierung
+ * Datenbank hier manuell im damaligen Format angelegt; die Validierung
  * erfolgt gegen das exportierte v7-Schema.
  */
 @RunWith(AndroidJUnit4::class)
@@ -29,37 +31,7 @@ class MigrationChainTest {
 
     @Test
     fun migration1To7PreservesAllEntries() {
-        migration.createDatabase(DB_NAME, 1).apply {
-            execSQL(
-                """
-                CREATE TABLE IF NOT EXISTS `entries` (
-                    `id` TEXT NOT NULL,
-                    `title` TEXT NOT NULL,
-                    `transcript` TEXT NOT NULL,
-                    `kind` TEXT NOT NULL,
-                    `taskState` TEXT NOT NULL,
-                    `language` TEXT NOT NULL,
-                    `audioPath` TEXT NOT NULL,
-                    `durationMs` INTEGER NOT NULL,
-                    `createdAt` INTEGER NOT NULL,
-                    `updatedAt` INTEGER NOT NULL,
-                    PRIMARY KEY(`id`)
-                )
-                """.trimIndent(),
-            )
-            for (index in 1..3) {
-                execSQL(
-                    """
-                    INSERT INTO entries(
-                        id,title,transcript,kind,taskState,language,
-                        audioPath,durationMs,createdAt,updatedAt
-                    ) VALUES('entry-$index','Titel $index','Text $index','NOTE','OPEN',
-                        'GERMAN','',${index * 100},${index * 1000},${index * 2000})
-                    """.trimIndent(),
-                )
-            }
-            close()
-        }
+        createVersion1Database()
 
         val migrated = migration.runMigrationsAndValidate(
             DB_NAME,
@@ -88,7 +60,6 @@ class MigrationChainTest {
         migrated.close()
     }
 
-    /** Migration 6→7 legt die Bearbeitungs-Historie-Tabelle samt Index an (P33). */
     @Test
     fun migration6To7CreatesEntryRevisions() {
         migration.createDatabase(DB_NAME, 6).apply {
@@ -96,9 +67,9 @@ class MigrationChainTest {
                 """
                 INSERT INTO entries(
                     id,title,transcript,rawTranscript,processingModel,kind,taskState,
-                    language,audioPath,durationMs,createdAt,updatedAt
-                ) VALUES('entry-a','Titel','Text','Text','Parakeet live','NOTE','OPEN',
-                    'GERMAN','',100,1000,2000)
+                    language,audioPath,durationMs,createdAt,updatedAt,archivedAt
+                ) VALUES('existing','Titel','Text','Roh','Parakeet','NOTE','OPEN',
+                    'GERMAN','',10,100,200,NULL)
                 """.trimIndent(),
             )
             close()
@@ -111,24 +82,69 @@ class MigrationChainTest {
             NoiceDatabase.MIGRATION_6_7,
         )
         migrated.query(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='entry_revisions'",
-        ).use {
-            assertTrue("Tabelle entry_revisions fehlt", it.moveToFirst())
-        }
-        // Revision einfügen und über den Index wieder auslesen.
-        migrated.execSQL(
-            """
-            INSERT INTO entry_revisions(id,entryId,title,transcript,editedAt)
-            VALUES('rev-1','entry-a','Alter Titel','Alter Text',1500)
-            """.trimIndent(),
+            "INSERT INTO entry_revisions(id,entryId,title,transcript,editedAt) " +
+                "VALUES('rev-1','existing','Alt','Alter Text',300)",
         )
-        migrated.query(
-            "SELECT title FROM entry_revisions WHERE entryId='entry-a'",
-        ).use {
+        migrated.query("SELECT title FROM entry_revisions WHERE entryId='existing'").use {
             assertTrue(it.moveToFirst())
-            assertEquals("Alter Titel", it.getString(0))
+            assertEquals("Alt", it.getString(0))
+        }
+        migrated.query("SELECT COUNT(*) FROM entries WHERE id='existing'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(1, it.getInt(0))
         }
         migrated.close()
+    }
+
+    /**
+     * v1 manuell anlegen: `MigrationTestHelper.createDatabase` bräuchte eine
+     * exportierte 1.json, die es nicht mehr gibt.
+     */
+    private fun createVersion1Database() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        context.deleteDatabase(DB_NAME)
+        val configuration = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(DB_NAME)
+            .callback(object : SupportSQLiteOpenHelper.Callback(1) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL(
+                        """
+                        CREATE TABLE IF NOT EXISTS `entries` (
+                            `id` TEXT NOT NULL,
+                            `title` TEXT NOT NULL,
+                            `transcript` TEXT NOT NULL,
+                            `kind` TEXT NOT NULL,
+                            `taskState` TEXT NOT NULL,
+                            `language` TEXT NOT NULL,
+                            `audioPath` TEXT NOT NULL,
+                            `durationMs` INTEGER NOT NULL,
+                            `createdAt` INTEGER NOT NULL,
+                            `updatedAt` INTEGER NOT NULL,
+                            PRIMARY KEY(`id`)
+                        )
+                        """.trimIndent(),
+                    )
+                    for (index in 1..3) {
+                        db.execSQL(
+                            """
+                            INSERT INTO entries(
+                                id,title,transcript,kind,taskState,language,
+                                audioPath,durationMs,createdAt,updatedAt
+                            ) VALUES('entry-$index','Titel $index','Text $index','NOTE','OPEN',
+                                'GERMAN','',${index * 100},${index * 1000},${index * 2000})
+                            """.trimIndent(),
+                        )
+                    }
+                }
+
+                override fun onUpgrade(
+                    db: SupportSQLiteDatabase,
+                    oldVersion: Int,
+                    newVersion: Int,
+                ) = Unit
+            })
+            .build()
+        FrameworkSQLiteOpenHelperFactory().create(configuration).writableDatabase.close()
     }
 
     companion object {

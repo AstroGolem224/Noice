@@ -14,6 +14,11 @@ android {
     namespace = "de.noice.app"
     compileSdk = 35
 
+    sourceSets {
+        // Room-Schemas für MigrationTestHelper im androidTest-APK.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+
     defaultConfig {
         applicationId = "de.noice.app"
         minSdk = 26
@@ -75,6 +80,20 @@ detekt {
     baseline = file("detekt-baseline.xml")
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+}
+
+// room-testing zieht serialization-json 1.8.1, eine Constraint drückte den
+// BOM/core aber auf 1.6.3 herunter → AbstractMethodError im MigrationTestHelper.
+configurations.all {
+    resolutionStrategy {
+        force(
+            "org.jetbrains.kotlinx:kotlinx-serialization-bom:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-core:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1",
+            "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.8.1",
+        )
+    }
 }
 
 dependencies {
