@@ -22,6 +22,22 @@ skippable, keine instabilen Hot Paths) umgesetzt; 19 vorbereitet
 (:baselineprofile-Modul + Generator + R8 Full Mode), die Profil-Generierung
 scheitert am geräteseitigen INSTALL_FAILED_USER_RESTRICTED und läuft über
 den CI-Emulator, sobald er grün ist.
+Nachtrag (2. August): 19 komplett – Baseline-Profil (15.684 Zeilen) aus
+Gerätelauf generiert (Generator: manueller am-Start statt
+startActivityAndWait wegen MIUI/HyperOS), Release-APK enthält
+assets/dexopt/baseline.prof. Nebenbei kritischer Startabsturz behoben:
+AppClock-Konstruktorparameter der ViewModels brach die Reflexions-Factory –
+Uhr liegt jetzt im AppContainer. Offen bleibt nur die Kaltstart-Messung
+vorher/nachher (`adb shell am start -W`) am Gerät.
+Kaltstart-Messung (2. August, Gerät, je 5 Läufe, `am start -W`,
+TotalTime): ohne Profil (Compiler-Filter `verify`) Ø ~213 ms, mit Profil
+(`speed-profile`, aus dem APK kompiliert) Ø ~210 ms. Kein signifikanter
+Unterschied – der Start ist mit ~210 ms bereits so schnell, dass der
+Effekt im Messrauschen liegt (ohne Root kein Drop der Page-Caches, also
+eher „warm-kalt"). Das Profil bleibt im APK: Es schadet nicht und zielt
+ohnehin eher auf Jank-Reduktion beim Scrollen als auf diese ohnehin
+kurze Startzeit.
+Damit sind alle 44 Punkte des Plans erledigt bzw. bewusst vertagt (20).
 
 ---
 
