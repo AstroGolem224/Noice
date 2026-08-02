@@ -20,8 +20,8 @@ import kotlinx.coroutines.launch
 
 class WorkspaceViewModel(
     application: Application,
-    private val clock: AppClock = AppClock.SYSTEM,
 ) : AndroidViewModel(application) {
+    private val clock: AppClock = (application as NoiceApplication).container.clock
     private val container = (application as NoiceApplication).container
     private val featureDao = container.database.featureDao()
     private val aiFeatures = container.aiFeatureService

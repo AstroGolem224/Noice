@@ -208,9 +208,9 @@ internal class RecorderSession {
 @Suppress("TooManyFunctions")
 class CaptureViewModel(
     application: Application,
-    clock: AppClock = AppClock.SYSTEM,
 ) : AndroidViewModel(application) {
     private val app = application as NoiceApplication
+    private val clock: AppClock = app.container.clock
     private val entryDao = app.database.entryDao()
     private val speakerStateHolder = app.container.speakerStateHolder
     private val draftStore = CaptureDraftStore(app.database.captureDraftDao(), clock)

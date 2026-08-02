@@ -4,6 +4,7 @@ import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.LargeTest
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,7 +25,11 @@ class BaselineProfileGenerator {
         packageName = "de.noice.app",
     ) {
         pressHome()
-        startActivityAndWait()
+        // MIUI/HyperOS: startActivityAndWait() kann den Launch hier nicht
+        // verlässlich bestätigen ("Unable to confirm activity launch
+        // completion") – manueller Start + explizites Warten stattdessen.
+        device.executeShellCommand("am start -W -n de.noice.app/.MainActivity")
+        device.wait(Until.hasObject(By.pkg("de.noice.app")), 5_000)
         // Listen-Scroll durch die Datumssektionen.
         device.findObject(By.scrollable(true))?.let { list ->
             repeat(3) {

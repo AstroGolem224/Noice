@@ -32,8 +32,8 @@ sealed interface BackupUiState {
 
 class BackupViewModel(
     application: Application,
-    private val clock: AppClock = AppClock.SYSTEM,
 ) : AndroidViewModel(application) {
+    private val clock: AppClock = (application as NoiceApplication).container.clock
     private val backupStore = (application as NoiceApplication).container.backupStore
     private val backupArchive = NoiceBackupArchive()
     private val backupPlanner = BackupRestorePlanner()

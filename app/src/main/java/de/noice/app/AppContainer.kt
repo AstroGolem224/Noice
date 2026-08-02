@@ -8,6 +8,7 @@ import de.noice.app.data.EntryRepository
 import de.noice.app.search.LocalSemanticSearch
 import de.noice.app.speaker.SpeakerSettingsStateHolder
 import de.noice.app.speaker.SpeakerSettingsStore
+import de.noice.app.time.AppClock
 import de.noice.app.tts.NoiceSpeaker
 import de.noice.app.ui.AiRunController
 import de.noice.app.ui.AiStateHolder
@@ -19,6 +20,8 @@ import de.noice.app.ui.AiStateHolder
  * mehr selbst (sie überleben Konfigurationswechsel).
  */
 class AppContainer(private val app: NoiceApplication) {
+    /** Zentrale Uhr; ViewModels beziehen sie von hier (Reflexions-Konstruktoren bleiben frei von Zusatzparametern). */
+    val clock: AppClock = AppClock.SYSTEM
     val database by lazy { app.database }
     val entryRepository by lazy { EntryRepository(database) }
     val backupStore by lazy { RoomBackupStore(database) }
