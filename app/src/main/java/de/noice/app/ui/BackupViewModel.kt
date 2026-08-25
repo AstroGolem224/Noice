@@ -12,6 +12,7 @@ import de.noice.app.backup.RestoreMode
 import de.noice.app.backup.RestorePreview
 import de.noice.app.backup.ValidatedBackup
 import de.noice.app.time.AppClock
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,6 +60,7 @@ class BackupViewModel(
             }.onSuccess {
                 _backupState.value = BackupUiState.Done("Lokale Sicherung abgeschlossen.")
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 _backupState.value = BackupUiState.Error(
                     error.message ?: "Sicherung fehlgeschlagen.",
                 )
@@ -85,6 +87,7 @@ class BackupViewModel(
                 }
             }.onSuccess { _backupState.value = it }
                 .onFailure { error ->
+                    if (error is CancellationException) throw error
                     _backupState.value = BackupUiState.Error(
                         error.message ?: "Sicherung ist ungültig.",
                     )
@@ -105,6 +108,7 @@ class BackupViewModel(
                     "${result.restored.totalRecords} Datensätze wiederhergestellt.",
                 )
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 _backupState.value = BackupUiState.Error(
                     error.message ?: "Wiederherstellung fehlgeschlagen.",
                 )

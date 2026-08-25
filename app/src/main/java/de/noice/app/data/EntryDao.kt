@@ -27,6 +27,10 @@ interface EntryDao {
     @Query("SELECT * FROM entries WHERE id = :id LIMIT 1")
     suspend fun getById(id: String): EntryEntity?
 
+    /** Nur die IDs aller Einträge; der Restore-Abgleich (F5) braucht keine Volltexte. */
+    @Query("SELECT id FROM entries")
+    suspend fun allIds(): List<String>
+
     @Query("DELETE FROM entries WHERE id = :id")
     suspend fun delete(id: String)
 

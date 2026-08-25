@@ -128,7 +128,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
     ): SummaryResult {
         val normalized = validateSources(sources)
         val prompt = AiPromptTemplates.summary(normalized, language)
-        return generateValidated(prompt, 384) {
+        return generateValidated(prompt, 384, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseSummary(it, normalized)
         }
     }
@@ -139,7 +141,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
     ): BrainstormGraph {
         val normalized = validateSources(sources)
         val prompt = AiPromptTemplates.brainstorm(normalized, language)
-        return generateValidated(prompt, 448) {
+        return generateValidated(prompt, 448, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseBrainstorm(it, normalized)
         }
     }
@@ -150,7 +154,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
     ): ContextSuggestionResult {
         val normalized = validateSources(sources)
         val prompt = AiPromptTemplates.suggestions(normalized, language)
-        return generateValidated(prompt, 256) {
+        return generateValidated(prompt, 256, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseSuggestions(it, normalized)
         }
     }
@@ -170,7 +176,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
             "Selected node references sources outside the request"
         }
         val prompt = AiPromptTemplates.refineBrainstorm(selectedNode, normalized, language)
-        return generateValidated(prompt, 384) {
+        return generateValidated(prompt, 384, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseBrainstormExpansion(it, selectedNode.id, normalized)
         }
     }
@@ -181,7 +189,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
     ): DecisionTree {
         val normalized = validateSources(sources)
         val prompt = AiPromptTemplates.decision(normalized, language)
-        return generateValidated(prompt, 576) {
+        return generateValidated(prompt, 576, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseDecision(it, normalized)
         }
     }
@@ -192,7 +202,9 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
     ): CleanupProposal {
         val normalized = validateSources(sources, minimumCount = 2)
         val prompt = AiPromptTemplates.cleanup(normalized, language)
-        val parsed = generateValidated(prompt, 384) {
+        val parsed = generateValidated(prompt, 384, { result, version ->
+            result.copy(promptVersion = version)
+        }) {
             AiOutputParser.parseCleanup(it, normalized)
         }
         return parsed.copy(
@@ -202,14 +214,20 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
         )
     }
 
+    /**
+     * Erzeugt und validiert ein Ergebnis. [withPromptVersion] stempelt die
+     * tatsächlich verwendete Prompt-Version auf das Ergebnis – im Repair-Pfad
+     * ist das die Repair-Version, nicht die hart kodierte Basisversion.
+     */
     private suspend fun <T> generateValidated(
         prompt: AiPrompt,
         maxOutputTokens: Int,
+        withPromptVersion: (T, String) -> T,
         parse: (String) -> T,
     ): T {
         val first = generator.generate(prompt, maxOutputTokens)
-        return try {
-            parse(first)
+        try {
+            return withPromptVersion(parse(first), prompt.promptVersion)
         } catch (validation: ModelOutputException) {
             val repairPrompt = AiPrompt(
                 systemInstruction = prompt.systemInstruction,
@@ -228,7 +246,10 @@ class AiFeatureCore(private val generator: AiTextGenerator) {
                 },
                 promptVersion = "${prompt.promptVersion}-repair1",
             )
-            parse(generator.generate(repairPrompt, maxOutputTokens))
+            return withPromptVersion(
+                parse(generator.generate(repairPrompt, maxOutputTokens)),
+                repairPrompt.promptVersion,
+            )
         }
     }
 

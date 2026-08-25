@@ -46,6 +46,33 @@ class StrictJsonTest {
     }
 
     @Test
+    fun acceptsSurrogatePairsInUnicodeEscapes() {
+        val root = StrictJson.parse(
+            """{"emoji":"😀🎉"}""",
+        ).requireObject("root")
+
+        assertEquals("😀🎉", root.getValue("emoji").requireString("emoji"))
+    }
+
+    @Test
+    fun rejectsLoneAndMismatchedSurrogates() {
+        listOf(
+            """{"x":"\uD800"}""",
+            """{"x":"\uDC00"}""",
+            """{"x":"a\uD83D"}""",
+            """{"x":"\uD83D\u0041"}""",
+            """{"x":"\uD83D\n"}""",
+        ).forEach { raw ->
+            try {
+                StrictJson.parse(raw)
+                fail("Expected parser failure for $raw")
+            } catch (_: ModelOutputException) {
+                // expected
+            }
+        }
+    }
+
+    @Test
     fun rejectsExcessiveNestingAndOversizedOutput() {
         val nested = "[".repeat(34) + "0" + "]".repeat(34)
         val oversized = "\"" + "x".repeat(100_001) + "\""

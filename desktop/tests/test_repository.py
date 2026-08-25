@@ -1,22 +1,76 @@
 from __future__ import annotations
 
+import io
 import sqlite3
+import subprocess
+import tarfile
 import tempfile
 import unittest
 from datetime import date, datetime
 from pathlib import Path
+from unittest import mock
 
 from noice_desktop.repository import (
     IdeaEdge,
     IdeaNode,
     NoiceRepository,
+    Note,
+    NoteChatMessage,
     Workspace,
     group_notes_by_local_date,
     local_date_label,
+    note_matches,
     parse_source_ids,
     workspace_graph_layout,
     workspace_outline,
 )
+
+
+class NoteMatchesTest(unittest.TestCase):
+    """F19: Gemeinsame Suchfunktion fuer Hauptfenster und Mini-Overlay."""
+
+    def _note(self, **overrides: object) -> Note:
+        fields = dict(
+            id="note",
+            title="Einkaufsliste",
+            transcript="Milch und Brot",
+            raw_transcript="",
+            processing_model="Parakeet live",
+            kind="NOTE",
+            task_state="OPEN",
+            language="GERMAN",
+            audio_path="",
+            duration_ms=0,
+            created_at=1_000,
+            updated_at=1_000,
+        )
+        fields.update(overrides)
+        return Note(**fields)
+
+    def test_matches_title_transcript_raw_and_chat(self) -> None:
+        chat = NoteChatMessage(
+            id="chat",
+            entry_id="note",
+            role="assistant",
+            content="Das Zugticket ist gebucht.",
+            backend="LOCAL",
+            provider="LOCAL",
+            model="gemma-4-E2B-it",
+            created_at=1_000,
+        )
+        note = self._note(raw_transcript="äh milch und brot äh", chat_messages=(chat,))
+
+        self.assertTrue(note_matches(note, "einkauf"))  # Titel
+        self.assertTrue(note_matches(note, "BROT"))  # Transkript
+        self.assertTrue(note_matches(note, "äh"))  # nur im Rohtext
+        self.assertTrue(note_matches(note, "zugticket"))  # nur im Gespräch
+        self.assertFalse(note_matches(note, "gibts nicht"))
+
+    def test_empty_and_whitespace_query_matches_everything(self) -> None:
+        note = self._note()
+
+        self.assertTrue(note_matches(note, ""))
+        self.assertTrue(note_matches(note, "   "))
 
 
 class RepositoryTest(unittest.TestCase):
@@ -610,6 +664,119 @@ class RepositoryTest(unittest.TestCase):
             for entry in golden["expectedLayout"]
         ]
         self.assertEqual(expected, actual)
+
+
+class PendingSyncTest(unittest.TestCase):
+    """F14/F15: Schutz der Pending-Datei und Auswertung des Checkpoints."""
+
+    def test_push_pending_merges_concurrent_save(self) -> None:
+        """Ein waehrend des Pushs gespeicherter Eintrag darf nicht verloren gehen."""
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = NoiceRepository(Path(temporary))
+            repository._write_pending({"entry-a": {"id": "entry-a", "title": "A"}})
+
+            def fake_run(args: list[str], **kwargs: object) -> subprocess.CompletedProcess:
+                if "update" in args:
+                    # Simuliert ein Nutzer-Speichern zur Laufzeit des Pushs
+                    # (gleicher gesperrter Pfad wie save_note).
+                    with repository._pending_lock:
+                        pending = repository._read_pending()
+                        pending["entry-b"] = {"id": "entry-b", "title": "B"}
+                        repository._write_pending(pending)
+                    return subprocess.CompletedProcess(args, 0, "status=updated", "")
+                return subprocess.CompletedProcess(args, 0, "", "")
+
+            with (
+                mock.patch(
+                    "noice_desktop.repository.shutil.which",
+                    return_value="/usr/bin/adb",
+                ),
+                mock.patch(
+                    "noice_desktop.repository.subprocess.run",
+                    side_effect=fake_run,
+                ),
+            ):
+                pushed = repository._push_pending("serial")
+
+            self.assertEqual(1, pushed)
+            remaining = repository._read_pending()
+            self.assertNotIn("entry-a", remaining)
+            self.assertIn("entry-b", remaining)
+
+    def test_checkpoint_error_aborts_sync(self) -> None:
+        error_result = subprocess.CompletedProcess(
+            [], 0, "status=error:database is locked", ""
+        )
+        with mock.patch(
+            "noice_desktop.repository.subprocess.run", return_value=error_result
+        ):
+            with self.assertRaisesRegex(RuntimeError, "Checkpoint"):
+                NoiceRepository._request_checkpoint("/usr/bin/adb", "serial")
+
+        ok_result = subprocess.CompletedProcess([], 0, "status=ok", "")
+        with mock.patch(
+            "noice_desktop.repository.subprocess.run", return_value=ok_result
+        ):
+            NoiceRepository._request_checkpoint("/usr/bin/adb", "serial")
+
+
+class SnapshotSwapTest(unittest.TestCase):
+    """F16: Absturzsicherer Tausch des Snapshot-Ordners."""
+
+    def _repository_with_snapshots(self, temporary: str) -> NoiceRepository:
+        repository = NoiceRepository(Path(temporary))
+        old_db = repository.snapshot_dir / "databases" / "noice.db"
+        old_db.parent.mkdir(parents=True)
+        old_db.write_text("alt", encoding="utf-8")
+        replacement = repository.cache_dir / "snapshot-next"
+        (replacement / "databases").mkdir(parents=True)
+        (replacement / "databases" / "noice.db").write_text("neu", encoding="utf-8")
+        return repository
+
+    def test_replace_snapshot_swaps_and_cleans_up(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = self._repository_with_snapshots(temporary)
+
+            repository._replace_snapshot(repository.cache_dir / "snapshot-next")
+
+            database = repository.snapshot_dir / "databases" / "noice.db"
+            self.assertEqual("neu", database.read_text(encoding="utf-8"))
+            self.assertFalse((repository.cache_dir / "snapshot-next").exists())
+            self.assertFalse((repository.cache_dir / "snapshot-old").exists())
+
+    def test_replace_snapshot_restores_old_state_on_failure(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            repository = self._repository_with_snapshots(temporary)
+            original_rename = Path.rename
+
+            def failing_rename(self: Path, target: Path) -> Path:
+                # Absturz genau nach dem Beiseitelegen des alten Snapshots.
+                if self.name == "snapshot-next":
+                    raise OSError("simulierter Absturz")
+                return original_rename(self, target)
+
+            with mock.patch.object(Path, "rename", failing_rename):
+                with self.assertRaises(OSError):
+                    repository._replace_snapshot(
+                        repository.cache_dir / "snapshot-next"
+                    )
+
+            database = repository.snapshot_dir / "databases" / "noice.db"
+            self.assertEqual("alt", database.read_text(encoding="utf-8"))
+            self.assertFalse((repository.cache_dir / "snapshot-old").exists())
+
+    def test_extract_rejects_path_traversal(self) -> None:
+        buffer = io.BytesIO()
+        with tarfile.open(fileobj=buffer, mode="w") as archive:
+            payload = b"boese"
+            info = tarfile.TarInfo("../evil.txt")
+            info.size = len(payload)
+            archive.addfile(info, io.BytesIO(payload))
+        with tempfile.TemporaryDirectory() as temporary:
+            with self.assertRaisesRegex(RuntimeError, "Unsicherer Pfad"):
+                NoiceRepository._extract_database_archive(
+                    buffer.getvalue(), Path(temporary)
+                )
 
 
 if __name__ == "__main__":

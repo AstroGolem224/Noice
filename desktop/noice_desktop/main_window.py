@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 from .detail_pane import DetailPaneMixin
 from .paths import ICON_PATH
 from .refresh import RefreshThread
-from .repository import DerivedText, NoiceRepository, Note, Workspace
+from .repository import DerivedText, NoiceRepository, Note, Workspace, note_matches
 from .styles import APP_STYLESHEET
 from .widgets import (
     MARKDOWN_STYLESHEET,
@@ -223,7 +223,6 @@ class MainWindow(DetailPaneMixin):
         derived_layout.setContentsMargins(10, 12, 10, 10)
         self.derived_list = QListWidget()
         self.derived_list.setObjectName("artifactList")
-        self.derived_list.setMaximumHeight(125)
         self.derived_list.currentItemChanged.connect(self._show_derived_artifact)
         derived_layout.addWidget(self.derived_list)
         self.derived_meta = QLabel("Keine abgeleiteten KI-Inhalte für diese Notiz.")
@@ -242,7 +241,6 @@ class MainWindow(DetailPaneMixin):
         workspace_layout.setContentsMargins(10, 12, 10, 10)
         self.workspace_list = QListWidget()
         self.workspace_list.setObjectName("artifactList")
-        self.workspace_list.setMaximumHeight(105)
         self.workspace_list.currentItemChanged.connect(self._show_workspace)
         workspace_layout.addWidget(self.workspace_list)
         self.workspace_meta = QLabel("Keine Gedankenstruktur für diese Notiz.")
@@ -323,23 +321,13 @@ class MainWindow(DetailPaneMixin):
         self._apply_filters(selected_id)
 
     def _apply_filters(self, preferred_id: str | None = None) -> None:
-        query = self.search.text().strip().casefold()
         kind = self.kind_tabs.tabData(self.kind_tabs.currentIndex())
         self.visible_notes = sorted(
             (
                 note
                 for note in self.all_notes
                 if (kind == "ALL" or note.kind == kind)
-                and (
-                    not query
-                    or query in note.title.casefold()
-                    or query in note.transcript.casefold()
-                    or query in note.raw_transcript.casefold()
-                    or any(
-                        query in message.content.casefold()
-                        for message in note.chat_messages
-                    )
-                )
+                and note_matches(note, self.search.text())
             ),
             key=lambda note: note.created_at,
             reverse=True,

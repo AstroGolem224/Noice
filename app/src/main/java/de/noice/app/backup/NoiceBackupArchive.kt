@@ -1,5 +1,6 @@
 package de.noice.app.backup
 
+import de.noice.app.data.DerivedTextPersistencePolicy
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
@@ -190,7 +191,7 @@ class NoiceBackupArchive(
         val actionIds = uniqueIds("cleanup action", payload.cleanupActions.map { it.id })
         uniqueIds(
             "cleanup snapshot",
-            payload.cleanupSnapshots.map { "${it.actionId}\u001F${it.entryId}" },
+            payload.cleanupSnapshots.map { "${it.actionId}${DerivedTextPersistencePolicy.SOURCE_SEPARATOR}${it.entryId}" },
         )
         val chatMessageIds = uniqueIds("note chat message", payload.noteChatMessages.map { it.id })
         if (derivedIds.any(String::isBlank) || markIds.any(String::isBlank)) {
@@ -272,7 +273,7 @@ class NoiceBackupArchive(
                 it.role !in setOf("user", "assistant") ||
                 it.backend !in setOf("LOCAL", "CLOUD") ||
                 it.content.isBlank() ||
-                it.content.length > 12_000 ||
+                it.content.length > de.noice.app.Limits.MAX_CHAT_ANSWER_CHARS ||
                 it.provider.isBlank() ||
                 it.model.isBlank() ||
                 it.createdAt < 0

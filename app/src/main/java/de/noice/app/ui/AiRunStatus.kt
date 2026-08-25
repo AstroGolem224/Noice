@@ -1,5 +1,7 @@
 package de.noice.app.ui
 
+import de.noice.app.data.DerivedTextPersistencePolicy
+
 data class AiRunStatus(
     val feature: String,
     val phase: String,
@@ -69,9 +71,9 @@ internal fun artifactBelongsToEntry(
     artifactEntryId: String,
     sourceEntryIds: String,
 ): Boolean = artifactEntryId == entryId ||
-    sourceEntryIds.split('\u001F').any { it == entryId }
+    sourceEntryIds.split(DerivedTextPersistencePolicy.SOURCE_SEPARATOR).any { it == entryId }
 
 internal fun workspaceBelongsToEntry(
     entryId: String,
     sourceEntryIds: String,
-): Boolean = sourceEntryIds.split('\u001F').any { it == entryId }
+): Boolean = sourceEntryIds.split(DerivedTextPersistencePolicy.SOURCE_SEPARATOR).any { it == entryId }

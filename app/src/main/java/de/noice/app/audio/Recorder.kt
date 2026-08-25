@@ -22,6 +22,7 @@ import de.noice.app.speaker.SpeakerTranscriptAttributor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,11 +61,10 @@ class Recorder(
 ) {
     private val state = RecorderStateMachine()
     private val flushRequested = AtomicBoolean(false)
+    private val aborted = AtomicBoolean(false)
     private var job: Job? = null
     private var audioRecord: AudioRecord? = null
-    private val durationLock = Any()
-    private var activeStartedAt = 0L
-    private var accumulatedActiveMs = 0L
+    private val durationTracker = PauseAwareDurationTracker(clock)
 
     @SuppressLint("MissingPermission")
     suspend fun start(
@@ -92,19 +92,28 @@ class Recorder(
         }
 
         val bufferSize = computeBufferSize()
-        val recorder = createAudioRecord(bufferSize)
+        // Fehlerpfad: bereits geöffnete STT-Session schließen, sonst Leak.
+        val recorder = try {
+            createAudioRecord(bufferSize)
+        } catch (error: Throwable) {
+            runCatching { session.close() }
+            state.force(RecorderState.IDLE)
+            throw error
+        }
         audioRecord = recorder
         val audioManager = context.getSystemService(AudioManager::class.java)
         val focusRequest = requestAudioFocus(audioManager, callbacks.onInterruption)
-        synchronized(durationLock) {
-            activeStartedAt = clock.nowMillis()
-            accumulatedActiveMs = 0L
-        }
+        durationTracker.start()
 
         job = scope.launch(Dispatchers.IO) {
             val result = runCatching {
                 recorder.startRecording()
                 recordLoop(session, recorder, bufferSize, ::publish, callbacks.onAudioLevel)
+                // Beim Abbrechen (cancel()) kein Schluss-Decode mehr: finish()
+                // würde das Restsegment dekodieren und bis zu 120 s auf den
+                // Decoder warten. Das SttSession-Interface hat keinen eigenen
+                // Abort-Pfad, daher greift hier der State-Check vor finish().
+                check(!aborted.get()) { "Aufnahme abgebrochen." }
                 val finalTranscript = session.finish().also(::publish).committedText
                 RecordingResult(
                     transcript = finalTranscript,
@@ -114,16 +123,23 @@ class Recorder(
                     sttModel = sttModel,
                 )
             }
-            runCatching { recorder.stop() }
-            recorder.release()
-            if (focusRequest != null && audioManager != null) {
-                audioManager.abandonAudioFocusRequest(focusRequest)
+            // Cleanup muss auch laufen, wenn der Job bereits gecancelt wurde.
+            withContext(NonCancellable) {
+                runCatching { recorder.stop() }
+                recorder.release()
+                if (focusRequest != null && audioManager != null) {
+                    audioManager.abandonAudioFocusRequest(focusRequest)
+                }
+                session.close()
+                speakerTracker?.close()
+                audioRecord = null
+                state.force(RecorderState.FINISHED)
+                // Beim Abbrechen wird onFinished bewusst nicht gerufen:
+                // Es gibt kein Transkript-Ergebnis.
+                if (!aborted.get()) {
+                    withContext(Dispatchers.Main) { callbacks.onFinished(result) }
+                }
             }
-            session.close()
-            speakerTracker?.close()
-            audioRecord = null
-            state.force(RecorderState.FINISHED)
-            withContext(Dispatchers.Main) { callbacks.onFinished(result) }
         }
     }
 
@@ -144,6 +160,10 @@ class Recorder(
             AudioFormat.ENCODING_PCM_16BIT,
             bufferSize * 2,
         )
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            // Nicht initialisierter Recorder muss trotzdem freigegeben werden.
+            recorder.release()
+        }
         check(recorder.state == AudioRecord.STATE_INITIALIZED) { "Mikrofon konnte nicht geöffnet werden." }
         return recorder
     }
@@ -207,7 +227,8 @@ class Recorder(
                     smoothedRms = if (lastLevelUpdate == 0L) {
                         level.relativeRms
                     } else {
-                        smoothedRms * 0.72f + level.relativeRms * 0.28f
+                        smoothedRms * LEVEL_EMA_PREVIOUS_WEIGHT +
+                            level.relativeRms * LEVEL_EMA_CURRENT_WEIGHT
                     }
                     val now = clock.nowMillis()
                     if (now - lastLevelUpdate >= Limits.LEVEL_UPDATE_INTERVAL_MS) {
@@ -234,46 +255,44 @@ class Recorder(
 
     fun pause(): Boolean {
         if (!state.transition(RecorderState.RECORDING, RecorderState.PAUSED)) return false
-        synchronized(durationLock) {
-            accumulatedActiveMs += clock.nowMillis() - activeStartedAt
-        }
+        durationTracker.pause()
         flushRequested.set(true)
         return true
     }
 
     fun resume(): Boolean {
         if (!state.transition(RecorderState.PAUSED, RecorderState.RECORDING)) return false
-        synchronized(durationLock) {
-            activeStartedAt = clock.nowMillis()
-        }
+        durationTracker.resume()
         return true
     }
 
     fun stop() {
-        val previous = state.stop()
-        if (previous == RecorderState.RECORDING) {
-            synchronized(durationLock) {
-                accumulatedActiveMs += clock.nowMillis() - activeStartedAt
-            }
-        }
+        state.stop()
+        durationTracker.stop()
     }
 
+    /**
+     * Bricht die Aufnahme ab: Die Read-Schleife endet spätestens mit dem
+     * nächsten Read, das Schluss-Decode (session.finish()) wird übersprungen
+     * und onFinished wird nicht gerufen. Mikrofon und STT-Session werden
+     * trotzdem garantiert freigegeben.
+     */
     fun cancel() {
+        aborted.set(true)
         state.force(RecorderState.STOPPING)
         job?.cancel()
     }
 
     fun activeDurationMs(now: Long = clock.nowMillis()): Long =
-        synchronized(durationLock) {
-            accumulatedActiveMs + if (state.current() == RecorderState.RECORDING) {
-                now - activeStartedAt
-            } else {
-                0L
-            }
-        }
+        durationTracker.activeDurationMs(now)
 
     companion object {
         const val SAMPLE_RATE = 16_000
+
+        // EMA-Glättung des Mikrofonpegels: 72 % bisheriger Verlauf,
+        // 28 % aktueller Messwert.
+        private const val LEVEL_EMA_PREVIOUS_WEIGHT = 0.72f
+        private const val LEVEL_EMA_CURRENT_WEIGHT = 0.28f
     }
 }
 

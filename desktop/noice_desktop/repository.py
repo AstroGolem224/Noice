@@ -10,6 +10,7 @@ import sqlite3
 import subprocess
 import tarfile
 import tempfile
+import threading
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from pathlib import Path
@@ -187,6 +188,24 @@ def group_notes_by_local_date(notes: list[Note]) -> list[tuple[date, list[Note]]
     return sorted(groups.items(), key=lambda group: group[0], reverse=True)
 
 
+def note_matches(note: Note, query: str) -> bool:
+    """Shared search predicate for the main window and the mini overlay (F19).
+
+    An empty or whitespace-only query matches every note. Otherwise the
+    case-insensitive needle is searched in the title, the transcript, the
+    raw transcript and the contents of the saved chat messages.
+    """
+    needle = query.strip().casefold()
+    if not needle:
+        return True
+    return (
+        needle in note.title.casefold()
+        or needle in note.transcript.casefold()
+        or needle in note.raw_transcript.casefold()
+        or any(needle in message.content.casefold() for message in note.chat_messages)
+    )
+
+
 def local_date_label(value: date, today: date | None = None) -> str:
     reference = today or datetime.now().date()
     if value == reference:
@@ -335,6 +354,9 @@ class NoiceRepository:
         self.config_dir = Path.home() / ".config" / "noice-desktop"
         self.endpoints_file = self.config_dir / "adb-endpoints"
         self.pending_file = self.cache_dir / "pending-updates.json"
+        # Schuetzt den Read-Modify-Write-Zyklus der Pending-Datei zwischen
+        # UI-Thread (save_note) und RefreshThread (_push_pending) (F14).
+        self._pending_lock = threading.Lock()
 
     def refresh(self) -> tuple[list[Note], str]:
         try:
@@ -357,9 +379,10 @@ class NoiceRepository:
             transcript=transcript.strip(),
             updated_at=int(datetime.now().timestamp() * 1000),
         )
-        pending = self._read_pending()
-        pending[note.id] = self._sync_payload(updated)
-        self._write_pending(pending)
+        with self._pending_lock:
+            pending = self._read_pending()
+            pending[note.id] = self._sync_payload(updated)
+            self._write_pending(pending)
         return updated
 
     @staticmethod
@@ -744,15 +767,37 @@ class NoiceRepository:
             if replacement.exists():
                 shutil.rmtree(replacement)
             shutil.copytree(temporary_path, replacement)
-            if self.snapshot_dir.exists():
-                shutil.rmtree(self.snapshot_dir)
-            replacement.rename(self.snapshot_dir)
+            self._replace_snapshot(replacement)
         if fingerprint is not None:
             fingerprint_file.write_text(fingerprint, encoding="utf-8")
 
+    def _replace_snapshot(self, replacement: Path) -> None:
+        """Tauscht den Snapshot aus, ohne den alten Stand vorher zu zerstoeren.
+
+        Der alte Ordner wird per rename beiseitegelegt und erst geloescht,
+        wenn der neue an der Zielposition liegt; schlaegt der Tausch fehl,
+        wird der alte Stand zurueckbenannt, damit der Offline-Fallback
+        erhalten bleibt (F16).
+        """
+        previous = self.cache_dir / "snapshot-old"
+        if previous.exists():
+            shutil.rmtree(previous)
+        moved_aside = False
+        try:
+            if self.snapshot_dir.exists():
+                self.snapshot_dir.rename(previous)
+                moved_aside = True
+            replacement.rename(self.snapshot_dir)
+        except OSError:
+            if moved_aside and not self.snapshot_dir.exists():
+                previous.rename(self.snapshot_dir)
+            raise
+        if moved_aside:
+            shutil.rmtree(previous)
+
     @staticmethod
     def _request_checkpoint(adb: str, serial: str) -> None:
-        subprocess.run(
+        result = subprocess.run(
             [
                 adb, "-s", serial, "shell", "content", "call",
                 "--uri", SYNC_URI, "--method", "checkpoint", "--arg", "x",
@@ -762,6 +807,15 @@ class NoiceRepository:
             timeout=10,
             check=False,
         )
+        # Android meldet Fehler als "status=error:..."; ohne ausgewertetes
+        # Ergebnis kann der Snapshot eine nicht leere WAL ohne -shm-Datei
+        # enthalten und waere im Read-only-Modus unlesbar (F15).
+        output = f"{result.stdout}\n{result.stderr}"
+        if result.returncode != 0 or "status=error" in output:
+            detail = output.strip() or f"Exit-Code {result.returncode}"
+            raise RuntimeError(
+                f"WAL-Checkpoint auf dem Gerät fehlgeschlagen: {detail}"
+            )
 
     @staticmethod
     def _device_fingerprint(adb: str, serial: str) -> str | None:
@@ -784,7 +838,8 @@ class NoiceRepository:
         adb = shutil.which("adb")
         if not adb:
             return 0
-        pending = self._read_pending()
+        with self._pending_lock:
+            pending = self._read_pending()
         completed: list[str] = []
         pushed = 0
         for identifier, payload in pending.items():
@@ -819,9 +874,14 @@ class NoiceRepository:
                 completed.append(identifier)
             elif result.returncode != 0:
                 break
-        for identifier in completed:
-            pending.pop(identifier, None)
-        self._write_pending(pending)
+        # Uebertragene Eintraege entfernen, aber dabei frisch lesen und unter
+        # Sperre mergen: Ein paralleles save_note darf nicht ueberschrieben
+        # werden (F14).
+        with self._pending_lock:
+            merged = self._read_pending()
+            for identifier in completed:
+                merged.pop(identifier, None)
+            self._write_pending(merged)
         return pushed
 
     @staticmethod

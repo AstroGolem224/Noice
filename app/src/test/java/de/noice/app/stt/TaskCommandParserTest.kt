@@ -46,4 +46,17 @@ class TaskCommandParserTest {
             ),
         )
     }
+
+    @Test
+    fun `recognizes prefixes from the shared list in both directions`() {
+        // Bisher nur im TitleSuggester bekannte Präfixe werden jetzt erkannt.
+        assertTrue(
+            TaskCommandParser.isTask(
+                "Erstelle eine Aufgabe: Fahrrad aufpumpen",
+                SpeechLanguage.GERMAN,
+            ),
+        )
+        // Klassisches Parser-Präfix (Grundlage des TitleSuggester-Cross-Tests).
+        assertTrue(TaskCommandParser.isTask("todo milch kaufen", SpeechLanguage.GERMAN))
+    }
 }

@@ -106,7 +106,9 @@ fun NoiceApp(
     val visibleEntries = entries.filter { it.id !in pendingDeletes }
     val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(pendingDeletes.keys) {
-        val newest = pendingDeletes.values.maxByOrNull { it.updatedAt } ?: return@LaunchedEffect
+        // Die zuletzt *gelöschte* Notiz (nicht die zuletzt bearbeitete) –
+        // pendingDeletes ist einfüge-geordnet, siehe EntryListViewModel (F42).
+        val newest = pendingDeletes.values.lastOrNull() ?: return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
             message = context.getString(
                 R.string.entry_deleted_message,
@@ -457,7 +459,6 @@ fun NoiceApp(
     }
     when (val state = aiState) {
         AiUiState.Idle -> Unit
-        is AiUiState.Working -> Unit
         is AiUiState.Result -> AlertDialog(
             onDismissRequest = aiViewModel::dismissAiState,
             title = { Text(state.value.title) },

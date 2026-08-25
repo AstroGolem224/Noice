@@ -56,7 +56,7 @@ class LocalEmbeddingGemma(context: Context) : Closeable {
                             ).use { result ->
                                 val full = (result.get("sentence_embedding").orElseThrow().value
                                     as Array<*>).single() as FloatArray
-                                normalize(full.copyOf(DIMENSION))
+                                normalize(fitDimension(full))
                             }
                         }
                     }
@@ -117,5 +117,18 @@ class LocalEmbeddingGemma(context: Context) : Closeable {
         private const val MINIMUM_WEIGHT_BYTES = 190_000_000L
         private const val MINIMUM_TOKENIZER_BYTES = 4_000_000L
         private val mutex = Mutex()
+
+        /**
+         * Kürzt MRL-Vektoren auf [DIMENSION]. Liefert das Modell weniger
+         * Werte, wird laut gefehlt statt still mit Nullen aufzufüllen –
+         * solche Kurz-Vektoren würden den Index vergiften.
+         */
+        internal fun fitDimension(full: FloatArray): FloatArray {
+            require(full.size >= DIMENSION) {
+                "EmbeddingGemma lieferte ${full.size} Werte, " +
+                    "erwartet werden mindestens $DIMENSION."
+            }
+            return if (full.size == DIMENSION) full else full.copyOf(DIMENSION)
+        }
     }
 }

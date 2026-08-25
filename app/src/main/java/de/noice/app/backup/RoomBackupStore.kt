@@ -39,20 +39,24 @@ class RoomBackupStore(
         )
     }
 
-    override suspend fun existingIds(): BackupIdSet {
-        val value = snapshot()
-        return BackupIdSet(
-            entryIds = value.entries.mapTo(mutableSetOf()) { it.id },
-            derivedTextIds = value.derivedTexts.mapTo(mutableSetOf()) { it.id },
-            markIds = value.marks.mapTo(mutableSetOf()) { it.id },
-            workspaceIds = value.workspaces.mapTo(mutableSetOf()) { it.id },
-            nodeIds = value.nodes.mapTo(mutableSetOf()) { it.id },
-            edgeIds = value.edges.mapTo(mutableSetOf()) { it.id },
-            embeddingEntryIds = value.embeddings.mapTo(mutableSetOf()) { it.entryId },
-            criterionWeightIds = value.criterionWeights.mapTo(mutableSetOf()) { it.id },
-            cleanupActionIds = value.cleanupActions.mapTo(mutableSetOf()) { it.id },
-            cleanupSnapshotIds = value.cleanupSnapshots.mapTo(mutableSetOf()) { "${it.actionId}\u001F${it.entryId}" },
-            noteChatMessageIds = value.noteChatMessages.mapTo(mutableSetOf()) { it.id },
+    override suspend fun existingIds(): BackupIdSet = database.withTransaction {
+        // Nur IDs lesen (F5): snapshot() würde hier alle Einträge inkl.
+        // Volltexte und sämtliche Embedding-Blobs materialisieren, nur um
+        // danach alles außer den IDs wegzuwerfen. Die Queries spiegeln exakt
+        // die Tabellen aus snapshot(); die Transaktion garantiert denselben
+        // konsistenten Lesestand wie dort.
+        BackupIdSet(
+            entryIds = entries.allIds().toMutableSet(),
+            derivedTextIds = features.allDerivedTextIds().toMutableSet(),
+            markIds = features.allMarkIds().toMutableSet(),
+            workspaceIds = features.allWorkspaceIds().toMutableSet(),
+            nodeIds = features.allNodeIds().toMutableSet(),
+            edgeIds = features.allEdgeIds().toMutableSet(),
+            embeddingEntryIds = features.allEmbeddingEntryIds().toMutableSet(),
+            criterionWeightIds = features.allCriterionWeightIds().toMutableSet(),
+            cleanupActionIds = features.allCleanupActionIds().toMutableSet(),
+            cleanupSnapshotIds = features.allCleanupSnapshotIds().toMutableSet(),
+            noteChatMessageIds = features.allNoteChatMessageIds().toMutableSet(),
         )
     }
 

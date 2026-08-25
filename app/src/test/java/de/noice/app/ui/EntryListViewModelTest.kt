@@ -116,6 +116,21 @@ class EntryListViewModelTest {
     }
 
     @Test
+    fun pendingDeletesKeepDeletionOrder() = runTest(dispatcher) {
+        val viewModel = EntryListViewModel(app())
+        // A wurde zuletzt *bearbeitet* (höheres updatedAt), aber B zuletzt
+        // *gelöscht* – die Undo-Snackbar muss B anbieten (F42).
+        val a = sample("a").copy(updatedAt = 9_999)
+        val b = sample("b").copy(updatedAt = 1)
+
+        viewModel.delete(a)
+        viewModel.delete(b)
+
+        assertEquals(listOf("a", "b"), viewModel.pendingDeletes.value.keys.toList())
+        assertEquals("b", viewModel.pendingDeletes.value.values.last().id)
+    }
+
+    @Test
     fun toggleDoneFlipsTaskState() = runTest(dispatcher) {
         val viewModel = EntryListViewModel(app())
         app().database.entryDao().insert(sample("toggle-me"))

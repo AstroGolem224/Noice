@@ -33,6 +33,15 @@ class StrictJsonRoundtripPropertyTest {
     }
 
     @Test
+    fun encodeDecodeRoundtripPreservesSupplementaryCodePoints() {
+        val value = "Emoji 😀 und 🎉 plus äöü"
+
+        val decoded = (StrictJson.parse(StrictJson.encode(value)) as JsonValue.StringValue).value
+
+        assertEquals(value, decoded)
+    }
+
+    @Test
     fun encodeDecodeRoundtripPreservesNestedStructures() {
         val random = Random(9001)
         repeat(200) {

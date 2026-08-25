@@ -293,8 +293,6 @@ class CaptureViewModel(
             set = { captureStateValue = it },
         )
         val callbacks = buildRecorderCallbacks(
-            language = selectedLanguage,
-            model = selectedModel,
             state = stateAccess,
             onCommittedText = draftPersister(draftStore, viewModelScope, selectedLanguage) {
                 requestedKind
@@ -412,6 +410,9 @@ class CaptureViewModel(
                     durationMs = draft.durationMs,
                 ),
             )
+            // Gespeicherter Entwurf darf nach einem Neustart nicht erneut
+            // restauriert werden – wie in discardDraft() löschen.
+            runCatching { draftStore.clear() }
             captureStateValue = CaptureState.Idle
         }
     }
@@ -530,31 +531,27 @@ private fun finishRecording(
 }
 
 /** Lese-/Schreibzugriff auf den Aufnahmezustand, gebündelt für die Callbacks. */
-private data class CaptureStateAccess(
+internal data class CaptureStateAccess(
     val current: () -> CaptureState,
     val set: (CaptureState) -> Unit,
 )
 
-private fun buildRecorderCallbacks(
-    language: SpeechLanguage,
-    model: SttModel,
+internal fun buildRecorderCallbacks(
     state: CaptureStateAccess,
     onCommittedText: (String) -> Unit,
     onFinished: (Result<RecordingResult>) -> Unit,
 ): RecorderCallbacks = RecorderCallbacks(
-    onUpdate = { update ->
+    onUpdate = onUpdate@{ update ->
+        // Der finale Text muss auch dann übernommen werden, wenn der State
+        // bereits weiter ist (Finalizing/Draft) – Text-Persistenz zuerst.
         onCommittedText(update.committedText)
-        val current = state.current() as? CaptureState.Recording
+        // Verspätete Updates (z. B. session.finish() nach stopRecording())
+        // dürfen Finalizing/Error nicht zurück nach Recording kippen (F39).
+        val current = state.current() as? CaptureState.Recording ?: return@onUpdate
         state.set(
-            CaptureState.Recording(
+            current.copy(
                 committedText = update.committedText,
                 partialText = update.partialText,
-                elapsedMs = current?.elapsedMs ?: 0,
-                audioLevel = current?.audioLevel ?: 0f,
-                audioQuality = current?.audioQuality ?: AudioQuality.TOO_QUIET,
-                isPaused = current?.isPaused ?: false,
-                language = language,
-                sttModel = model,
             ),
         )
     },

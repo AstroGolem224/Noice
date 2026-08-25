@@ -3,7 +3,6 @@ package de.noice.app.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import de.noice.app.Limits
 import de.noice.app.NoiceApplication
 import de.noice.app.ai.AiFeatureResult
 import de.noice.app.data.CleanupActionType
@@ -24,7 +23,6 @@ import kotlinx.coroutines.launch
 
 sealed interface AiUiState {
     data object Idle : AiUiState
-    data class Working(val feature: String) : AiUiState
     data class Result(val value: AiFeatureResult) : AiUiState
     data class WorkspaceEditor(
         val workspace: WorkspaceEntity,
@@ -68,7 +66,10 @@ class AiViewModel(application: Application) : AndroidViewModel(application) {
     private val entries: StateFlow<List<EntryEntity>> = dao.observeAll()
         .stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(Limits.STATE_FLOW_STOP_TIMEOUT_MS),
+            // Eagerly: Der P22-Cache soll wirklich gefüllt sein; mit
+            // WhileSubscribed und ohne Collector bliebe er leer und jede
+            // Essenz liefe in den DAO-Fallback (F46).
+            SharingStarted.Eagerly,
             emptyList(),
         )
 

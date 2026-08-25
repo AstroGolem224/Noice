@@ -108,12 +108,15 @@ class EntryRepository(
             current.copy(
                 title = (update.title ?: current.title).take(Limits.SYNC_MAX_TEXT_LENGTH),
                 transcript = nextTranscript,
+                // Tolerantes Parsen: unbekannte Enum-Werte (z. B. von einer
+                // neueren Desktop-Version) fallen auf den bisherigen Wert
+                // zurück, statt das komplette Update fehlschlagen zu lassen.
                 kind = update.kind
                     ?.takeIf(String::isNotBlank)
-                    ?.let(EntryKind::valueOf) ?: current.kind,
+                    ?.let { runCatching { EntryKind.valueOf(it) }.getOrNull() } ?: current.kind,
                 taskState = update.taskState
                     ?.takeIf(String::isNotBlank)
-                    ?.let(TaskState::valueOf) ?: current.taskState,
+                    ?.let { runCatching { TaskState.valueOf(it) }.getOrNull() } ?: current.taskState,
                 updatedAt = update.updatedAt,
             ),
         )

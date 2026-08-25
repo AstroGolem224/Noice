@@ -60,6 +60,39 @@ class AiFeatureCoreTest {
     }
 
     @Test
+    fun repairRunRecordsActualPromptVersion() = runBlocking {
+        val generator = SequenceGenerator(
+            listOf(
+                // Erste Antwort verletzt das Schema (0 statt 1..6 summary-Items)
+                // und löst damit den Repair-Pass aus.
+                """{"summary":[],"taskSuggestions":[]}""",
+                """{"summary":[{"text":"Das Budget beträgt 42 Euro.","sourceIds":["note-a"]}],
+                    "taskSuggestions":[]}""",
+            ),
+        )
+
+        val result = AiFeatureCore(generator).summarize(sources, ContentLanguage.GERMAN)
+
+        assertEquals(2, generator.prompts.size)
+        assertEquals("summary-json-v1-repair1", generator.prompts[1].promptVersion)
+        assertEquals("summary-json-v1-repair1", result.promptVersion)
+    }
+
+    @Test
+    fun successfulRunKeepsBasePromptVersion() = runBlocking {
+        val generator = SequenceGenerator(
+            listOf(
+                """{"summary":[{"text":"Das Budget beträgt 42 Euro.","sourceIds":["note-a"]}],
+                    "taskSuggestions":[]}""",
+            ),
+        )
+
+        val result = AiFeatureCore(generator).summarize(sources, ContentLanguage.GERMAN)
+
+        assertEquals("summary-json-v1", result.promptVersion)
+    }
+
+    @Test
     fun suggestionsAcceptGroundedQuestionsAndPlanningAids() = runBlocking {
         val shopping = listOf(
             SourceDocument("stew", "Einkaufen für Stew: Fleisch, Nüsse und Karotten."),
@@ -405,6 +438,15 @@ class AiFeatureCoreTest {
          "criteria":[{"id":"c1","text":"Kosten","sourceIds":["note-a"]}],
          "openAssumptions":[{"text":"Wer prüft die Annahme?","sourceIds":[],"assumption":true}]}
         """.trimIndent()
+
+    private class SequenceGenerator(private val responses: List<String>) : AiTextGenerator {
+        val prompts = mutableListOf<AiPrompt>()
+
+        override suspend fun generate(prompt: AiPrompt, maxOutputTokens: Int): String {
+            prompts += prompt
+            return responses[prompts.size - 1]
+        }
+    }
 
     private class CapturingGenerator(private val response: String) : AiTextGenerator {
         var prompt: AiPrompt? = null

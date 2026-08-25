@@ -7,6 +7,7 @@ import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import de.noice.app.time.AppClock
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -157,6 +158,58 @@ class NoiceMigrationAndCleanupTest {
         assertNull(restored.archivedAt)
         assertEquals("UNDONE", db.featureDao().cleanupAction(action.id)?.status)
         assertFalse(CleanupActionStore(db).undo(essence.id))
+    }
+
+    @Test
+    fun applyAndUndoTakeTimestampsFromInjectedClock() = runBlocking {
+        val db = Room.inMemoryDatabaseBuilder(
+            ApplicationProvider.getApplicationContext<Context>(),
+            NoiceDatabase::class.java,
+        ).allowMainThreadQueries().build().also { database = it }
+        var tick = 1_000L
+        val clock = object : AppClock {
+            override fun nowMillis(): Long = tick
+            override fun elapsedRealtime(): Long = tick
+        }
+        val store = CleanupActionStore(db, clock)
+        val source = EntryEntity(
+            id = "source",
+            title = "Original",
+            transcript = "Text",
+            rawTranscript = "Text",
+            processingModel = "Parakeet live",
+            kind = EntryKind.NOTE,
+            taskState = TaskState.OPEN,
+            language = SpeechLanguage.GERMAN,
+            audioPath = "",
+            durationMs = 100,
+            createdAt = 10,
+            updatedAt = 20,
+        )
+        db.entryDao().insert(source)
+        val essence = DerivedTextEntity(
+            id = "essence",
+            entryId = source.id,
+            kind = "ESSENCE",
+            content = "Essenz",
+            sourceEntryIds = source.id,
+            sourceHash = "h",
+            modelHash = "m",
+            runtimeVersion = "r",
+            promptVersion = "p",
+        )
+        db.featureDao().upsertDerivedText(essence)
+
+        val action = store.apply(essence, CleanupActionType.ARCHIVE)
+        // Archiv-Zeitstempel kommt aus der injizierten Uhr, nicht aus System.currentTimeMillis().
+        val archived = requireNotNull(db.entryDao().getById(source.id))
+        assertEquals(1_000L, archived.archivedAt)
+        assertEquals(1_000L, archived.updatedAt)
+
+        tick = 2_000L
+        assertTrue(store.undo(essence.id))
+        assertEquals(2_000L, db.featureDao().cleanupAction(action.id)?.undoneAt)
+        assertNull(db.entryDao().getById(source.id)?.archivedAt)
     }
 
     companion object {

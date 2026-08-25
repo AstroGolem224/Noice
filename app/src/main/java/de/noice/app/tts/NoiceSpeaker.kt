@@ -46,20 +46,20 @@ class NoiceSpeaker(context: Context) {
 
     private var tts: TextToSpeech? = null
     private var engineReady = false
-    private var utteranceCount = 0
+    private val utteranceTracker = UtteranceTracker()
 
     private val progressListener = object : UtteranceProgressListener() {
         override fun onStart(utteranceId: String?) {
+            // Callbacks verworfener Generationen (QUEUE_FLUSH) ignorieren.
+            val index = utteranceTracker.currentIndexOf(utteranceId) ?: return
             _state.value = TtsState.Speaking(
-                utteranceIndex = (utteranceId?.toIntOrNull() ?: 0) + 1,
-                utteranceCount = utteranceCount,
+                utteranceIndex = index + 1,
+                utteranceCount = utteranceTracker.count(),
             )
         }
 
         override fun onDone(utteranceId: String?) {
-            val index = utteranceId?.toIntOrNull() ?: return
-            if (index >= utteranceCount - 1) {
-                utteranceCount = 0
+            if (utteranceTracker.finishIfLast(utteranceId)) {
                 _state.value = TtsState.Idle
             }
         }
@@ -70,7 +70,7 @@ class NoiceSpeaker(context: Context) {
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
-            utteranceCount = 0
+            utteranceTracker.reset()
             _state.value = TtsState.Error(TtsErrorReason.SYNTHESIS_FAILED)
         }
     }
@@ -107,24 +107,24 @@ class NoiceSpeaker(context: Context) {
         val utterances = UtteranceSplitter.split(text, Limits.TTS_MAX_UTTERANCE_CHARS)
         if (utterances.isNotEmpty()) {
             engine.language = locale
-            utteranceCount = utterances.size
+            utteranceTracker.start(utterances.size)
             utterances.forEachIndexed { index, chunk ->
                 val queueMode = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-                engine.speak(chunk, queueMode, SPEAK_PARAMS, index.toString())
+                engine.speak(chunk, queueMode, SPEAK_PARAMS, utteranceTracker.utteranceId(index))
             }
         }
     }
 
     /** Bricht eine laufende Ausgabe ab; ohne laufende Ausgabe ein No-Op. */
     fun stop() {
-        utteranceCount = 0
+        utteranceTracker.reset()
         tts?.stop()
         _state.value = TtsState.Idle
     }
 
     /** Gibt die Engine frei; danach ist die Instanz nicht mehr nutzbar. */
     fun shutdown() {
-        utteranceCount = 0
+        utteranceTracker.reset()
         tts?.stop()
         tts?.shutdown()
         tts = null

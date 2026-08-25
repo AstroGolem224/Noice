@@ -3,6 +3,8 @@ package de.noice.app.speaker
 import android.content.Context
 import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractor
 import com.k2fsa.sherpa.onnx.SpeakerEmbeddingExtractorConfig
+import de.noice.app.audio.Pcm16
+import de.noice.app.audio.Recorder
 import de.noice.app.stt.TranscriptUpdate
 import java.io.Closeable
 import java.io.File
@@ -142,12 +144,8 @@ class TitaNetSpeakerTracker(context: Context) : SpeakerTracker {
     @Synchronized
     override fun acceptPcm(buffer: ByteArray, length: Int) {
         if (closed.get()) return
-        var byteIndex = 0
-        while (byteIndex + 1 < length && byteIndex + 1 < buffer.size) {
-            val value = ((buffer[byteIndex].toInt() and 0xff) or
-                (buffer[byteIndex + 1].toInt() shl 8)).toShort()
-            append(value / 32768f)
-            byteIndex += 2
+        Pcm16.forEachSample(buffer, length) { sample ->
+            append(sample / 32768f)
         }
         if (sampleCount == WINDOW_SAMPLES &&
             samplesSinceAnalysis >= ANALYSIS_HOP_SAMPLES &&
@@ -208,7 +206,8 @@ class TitaNetSpeakerTracker(context: Context) : SpeakerTracker {
     }
 
     private companion object {
-        const val SAMPLE_RATE = 16_000
+        // Zentrale Sample-Rate des Recorders (16 kHz), keine eigene Konstante.
+        const val SAMPLE_RATE = Recorder.SAMPLE_RATE
         const val WINDOW_SAMPLES = SAMPLE_RATE * 2
         const val ANALYSIS_HOP_SAMPLES = SAMPLE_RATE
         const val MINIMUM_RMS = 0.008f

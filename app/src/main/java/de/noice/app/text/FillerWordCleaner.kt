@@ -1,6 +1,7 @@
 package de.noice.app.text
 
 import de.noice.app.data.SpeechLanguage
+import java.util.Locale
 
 object FillerWordCleaner {
     fun clean(text: String, language: SpeechLanguage): String {
@@ -18,6 +19,23 @@ object FillerWordCleaner {
             .replace(Regex("""(?m)^[ \t]+|[ \t]+$"""), "")
             .replace(Regex("""\n{3,}"""), "\n\n")
             .trim()
+            .capitalizeLineStarts(language)
+    }
+
+    /**
+     * Nach dem Zusammenräumen beginnt jede Zeile groß, sofern sie mit einem
+     * Buchstaben beginnt. Der Rest der Zeile bleibt unverändert.
+     */
+    private fun String.capitalizeLineStarts(language: SpeechLanguage): String {
+        val locale = when (language) {
+            SpeechLanguage.GERMAN -> Locale.GERMAN
+            SpeechLanguage.ENGLISH -> Locale.ENGLISH
+        }
+        return split('\n').joinToString("\n") { line ->
+            line.replaceFirstChar { first ->
+                if (first.isLetter()) first.titlecase(locale) else first.toString()
+            }
+        }
     }
 
     private fun words(language: SpeechLanguage): List<String> = when (language) {

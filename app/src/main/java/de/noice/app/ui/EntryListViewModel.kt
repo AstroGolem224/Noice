@@ -7,6 +7,7 @@ import de.noice.app.Limits
 import de.noice.app.NoiceApplication
 import de.noice.app.ai.AiFeatureResult
 import de.noice.app.data.DerivedTextEntity
+import de.noice.app.data.DerivedTextPersistencePolicy
 import de.noice.app.data.EntryDao
 import de.noice.app.data.EntryEntity
 import de.noice.app.data.EntryKind
@@ -137,6 +138,9 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
      */
     fun delete(entry: EntryEntity) {
         pendingDeleteJobs[entry.id]?.cancel()
+        // Einfüge-geordnete Map: Die zuletzt gelöschte Notiz steht am Ende,
+        // damit die Undo-Snackbar sie (und nicht die zuletzt *bearbeitete*)
+        // anbietet (F42).
         _pendingDeletes.value = _pendingDeletes.value + (entry.id to entry)
         pendingDeleteJobs[entry.id] = viewModelScope.launch {
             delay(Limits.UNDO_DELETE_WINDOW_MS)
@@ -159,7 +163,7 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
     fun openDerived(value: DerivedTextEntity) {
         viewModelScope.launch {
             val sourceIds = value.sourceEntryIds
-                .split("\u001F")
+                .split(DerivedTextPersistencePolicy.SOURCE_SEPARATOR)
                 .filter { it.isNotBlank() }
             val sources = sourceIds.mapNotNull { dao.getById(it) }
             val content = buildString {

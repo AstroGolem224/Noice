@@ -37,7 +37,10 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private val entries: StateFlow<List<EntryEntity>> = dao.observeAll()
         .stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(Limits.STATE_FLOW_STOP_TIMEOUT_MS),
+            // Eagerly: Der P22-Cache soll wirklich gefüllt sein; mit
+            // WhileSubscribed und ohne Collector bliebe er leer und jede
+            // Suche liefe in den DAO-Fallback (F46).
+            SharingStarted.Eagerly,
             emptyList(),
         )
     private var searchJob: Job? = null

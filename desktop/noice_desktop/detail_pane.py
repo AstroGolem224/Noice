@@ -28,6 +28,20 @@ from PySide6.QtWidgets import (
 from .repository import DerivedText, Note, OutlineNode, Workspace, workspace_outline
 
 
+def export_target_path(path: str, markdown: bool) -> Path:
+    """Passt die Dateiendung an das gewaehlte Exportformat an (F17).
+
+    Fehlende Endungen werden ergaenzt; eine zum anderen Exportformat
+    gehoerende Endung (.md/.txt) wird an den Dialog-Filter angeglichen,
+    damit Markdown-Inhalt nicht in einer .txt-Datei landet (und umgekehrt).
+    """
+    suffix = ".md" if markdown else ".txt"
+    target = Path(path)
+    if not target.suffix or target.suffix.lower() in (".md", ".txt"):
+        return target.with_suffix(suffix)
+    return target
+
+
 class DetailPaneMixin(QMainWindow):
     """Rendering and editing logic for the note detail pane."""
 
@@ -245,10 +259,7 @@ class DetailPaneMixin(QMainWindow):
         if not path:
             return
         markdown = selected_filter.startswith("Markdown")
-        suffix = ".md" if markdown else ".txt"
-        target = Path(path)
-        if not target.suffix:
-            target = target.with_suffix(suffix)
+        target = export_target_path(path, markdown)
         try:
             target.write_text(
                 self.repository.format_export(note, markdown),

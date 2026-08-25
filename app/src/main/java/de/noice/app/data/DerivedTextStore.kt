@@ -5,6 +5,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 object DerivedTextPersistencePolicy {
+    // Einzige Quelle für den Quell-ID-Separator (U+001F); alle Pakete nutzen diese Konstante.
     const val SOURCE_SEPARATOR = "\u001F"
     private val SHA256 = Regex("[0-9a-f]{64}")
     private val KINDS = setOf("SUMMARY", "SUGGESTIONS", "ESSENCE")

@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.util.Log
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import de.noice.app.BuildConfig
+import de.noice.app.audio.Pcm16
+import de.noice.app.audio.Recorder
 import de.noice.app.data.SpeechLanguage
 import de.noice.app.data.SttModel
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +19,14 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.sqrt
 
+// Abtastrate kommt aus audio/Recorder.kt (einzige Quelle für 16 kHz).
+private const val SAMPLE_RATE = Recorder.SAMPLE_RATE
+
+/** Dekodiert ein PCM-16-LE-Segment zu Text; kapselt das eigentliche Modell (F29). */
+internal fun interface PcmDecoder {
+    fun decode(pcm: ByteArray): String
+}
+
 class NearRealtimeSttEngine(
     context: Context,
     private val model: SttModel,
@@ -27,12 +37,28 @@ class NearRealtimeSttEngine(
         withContext(Dispatchers.Default) {
             val recognizer = factory.create(model, language)
                 ?: error("${model.label}-Modell fehlt. Bitte die lokalen KI-Modelle installieren.")
-            NearRealtimeSession(recognizer)
+            NearRealtimeSession(
+                pcmDecoder = PcmDecoder { pcm -> recognizer.decodePcm(pcm) },
+                onClose = recognizer::release,
+            )
         }
 }
 
-private class NearRealtimeSession(
-    private val recognizer: OfflineRecognizer,
+private fun OfflineRecognizer.decodePcm(pcm: ByteArray): String {
+    val samples = Pcm16.toFloatArray(pcm)
+    val stream = createStream()
+    return try {
+        stream.acceptWaveform(samples, SAMPLE_RATE)
+        decode(stream)
+        getResult(stream).text.trim()
+    } finally {
+        stream.release()
+    }
+}
+
+internal class NearRealtimeSession(
+    private val pcmDecoder: PcmDecoder,
+    private val onClose: () -> Unit = {},
 ) : SttSession {
     private val lock = Any()
     private val taskSequence = AtomicLong()
@@ -111,7 +137,15 @@ private class NearRealtimeSession(
             }
         }
         decoder.shutdown()
-        decoder.awaitTermination(MAX_FINISH_WAIT_SECONDS, TimeUnit.SECONDS)
+        // Läuft ein Final-Decode in den Timeout, würde das Segment sonst still
+        // verworfen – zumindest warnend loggen.
+        if (!decoder.awaitTermination(MAX_FINISH_WAIT_SECONDS, TimeUnit.SECONDS)) {
+            Log.w(
+                LOG_TAG,
+                "finish() timed out after ${MAX_FINISH_WAIT_SECONDS}s; " +
+                    "remaining segment dropped",
+            )
+        }
         return synchronized(lock) { updateLocked().copy(partialText = "") }
     }
 
@@ -126,7 +160,14 @@ private class NearRealtimeSession(
             }
             resetSegmentLocked()
         }
-        completed.await(MAX_FINISH_WAIT_SECONDS, TimeUnit.SECONDS)
+        completed.await(MAX_FINISH_WAIT_SECONDS, TimeUnit.SECONDS).also { completedInTime ->
+            if (!completedInTime) {
+                Log.w(
+                    LOG_TAG,
+                    "flushSegment() timed out after ${MAX_FINISH_WAIT_SECONDS}s",
+                )
+            }
+        }
         return synchronized(lock) { updateLocked().copy(partialText = "") }
     }
 
@@ -134,7 +175,7 @@ private class NearRealtimeSession(
         previewScheduled = true
         val queuedAt = SystemClock.elapsedRealtime()
         decoder.execute(PrioritizedTask(PREVIEW_PRIORITY, taskSequence.getAndIncrement()) {
-            val text = decode(audio)
+            val text = pcmDecoder.decode(audio)
             synchronized(lock) {
                 if (!finished && generation == audioGeneration && speechDetected) {
                     partialText = text
@@ -149,7 +190,7 @@ private class NearRealtimeSession(
         val queuedAt = SystemClock.elapsedRealtime()
         decoder.execute(PrioritizedTask(FINAL_PRIORITY, taskSequence.getAndIncrement()) {
             try {
-                val text = decode(audio)
+                val text = pcmDecoder.decode(audio)
                 if (text.isNotBlank()) {
                     synchronized(lock) {
                         committedSegments += text
@@ -183,56 +224,39 @@ private class NearRealtimeSession(
         }
     }
 
-    private fun decode(audio: ByteArray): String {
-        val samples = FloatArray(audio.size / 2)
-        var byteIndex = 0
-        for (index in samples.indices) {
-            val value = (audio[byteIndex].toInt() and 0xff) or
-                (audio[byteIndex + 1].toInt() shl 8)
-            samples[index] = value.toShort() / 32768.0f
-            byteIndex += 2
-        }
-        val stream = recognizer.createStream()
-        return try {
-            stream.acceptWaveform(samples, SAMPLE_RATE)
-            recognizer.decode(stream)
-            recognizer.getResult(stream).text.trim()
-        } finally {
-            stream.release()
-        }
-    }
-
     private fun updateLocked(): TranscriptUpdate = TranscriptUpdate(
         committedText = committedSegments.joinToString(" ").replace(WHITESPACE, " ").trim(),
         partialText = partialText.replace(WHITESPACE, " ").trim(),
     )
 
     override fun close() {
+        // finished unter dem Lock setzen, damit späte acceptPcm-/flushSegment-
+        // Aufrufe No-ops werden, statt nach dem Shutdown eine
+        // RejectedExecutionException zu werfen.
+        synchronized(lock) { finished = true }
         if (!decoder.isShutdown) decoder.shutdownNow()
-        recognizer.release()
+        onClose()
     }
 
     private fun rms(buffer: ByteArray, length: Int): Double {
         var sumSquares = 0.0
         var samples = 0
-        var index = 0
-        while (index + 1 < length) {
-            val value = ((buffer[index].toInt() and 0xff) or
-                (buffer[index + 1].toInt() shl 8)).toShort().toDouble()
+        Pcm16.forEachSample(buffer, length) { sample ->
+            val value = sample.toDouble()
             sumSquares += value * value
             samples += 1
-            index += 2
         }
         return if (samples == 0) 0.0 else sqrt(sumSquares / samples)
     }
 
     private companion object {
-        const val SAMPLE_RATE = 16_000
         const val SPEECH_RMS_THRESHOLD = 380.0
         const val ENDPOINT_SILENCE_SAMPLES = SAMPLE_RATE * 3 / 4
         const val PREVIEW_INTERVAL_SAMPLES = SAMPLE_RATE * 3
-        const val MIN_SEGMENT_BYTES = SAMPLE_RATE * 2 / 2
         const val BYTES_PER_MILLISECOND = SAMPLE_RATE * 2 / 1_000
+
+        // Mindestlänge eines Segments: 500 ms Audio (16-Bit-Samples, 2 Bytes).
+        const val MIN_SEGMENT_BYTES = BYTES_PER_MILLISECOND * 500
         const val PRE_ROLL_BYTES = SAMPLE_RATE * 2 / 4
         const val FINAL_PRIORITY = 0
         const val PREVIEW_PRIORITY = 1

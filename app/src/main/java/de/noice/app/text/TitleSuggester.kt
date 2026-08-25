@@ -1,6 +1,7 @@
 package de.noice.app.text
 
 import de.noice.app.data.SpeechLanguage
+import de.noice.app.stt.TaskPrefixes
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -83,17 +84,8 @@ object TitleSuggester {
     }
 
     private fun removeTaskPrefix(text: String, language: SpeechLanguage): String {
-        val prefixes = when (language) {
-            SpeechLanguage.GERMAN -> listOf(
-                "erstelle eine aufgabe", "erstelle einen task", "neue aufgabe",
-                "neuer task", "aufgabe", "task",
-            )
-            SpeechLanguage.ENGLISH -> listOf(
-                "create a task", "add a task", "new task", "task",
-            )
-        }
         val normalized = text.trim()
-        val prefix = prefixes.firstOrNull {
+        val prefix = TaskPrefixes.forLanguage(language).firstOrNull {
             normalized.startsWith(it, ignoreCase = true) &&
                 normalized.drop(it.length).firstOrNull()?.let { char ->
                     char.isWhitespace() || char in charArrayOf(':', ',', '-', '.')

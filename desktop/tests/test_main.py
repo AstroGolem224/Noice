@@ -103,6 +103,50 @@ class DateGroupedNoteListTest(unittest.TestCase):
         self.assertTrue(overlay.isVisible())
         overlay.close()
 
+    def test_overlay_search_matches_main_window_search(self) -> None:
+        """F19: Overlay und Hauptfenster nutzen dieselbe Suchlogik."""
+        now = datetime.now()
+        base = make_note("shared", now)
+        chat_note = Note(
+            **{
+                **base.__dict__,
+                "raw_transcript": "äh nur im Rohtext",
+                "chat_messages": (
+                    NoteChatMessage(
+                        id="chat",
+                        entry_id=base.id,
+                        role="user",
+                        content="Nur im Gespräch: Zugticket",
+                        backend="LOCAL",
+                        provider="LOCAL",
+                        model="gemma-4-E2B-it",
+                        created_at=base.created_at,
+                    ),
+                ),
+            }
+        )
+        other = make_note("other", now - timedelta(seconds=1))
+        with patch.object(MainWindow, "refresh"):
+            window = MainWindow()
+        window._set_notes([chat_note, other], "Test")
+        overlay = window.overlay
+
+        for term in ("Rohtext", "Zugticket"):
+            window.search.setText(term)
+            overlay.search.setText(term)
+            self.app.processEvents()
+
+            self.assertEqual([chat_note.id], [note.id for note in window.visible_notes])
+            self.assertEqual(
+                [chat_note.id],
+                [note.id for note in overlay.note_list.filtered_notes],
+            )
+        overlay.search.clear()
+        window.search.clear()
+        self.app.processEvents()
+        self.assertEqual(2, len(overlay.note_list.filtered_notes))
+        window.close()
+
     def test_main_search_finds_saved_chat_messages(self) -> None:
         now = datetime.now()
         base = make_note("chat-note", now)

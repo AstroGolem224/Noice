@@ -34,6 +34,7 @@ object AiMarkdownExporter {
         append("# ")
         appendLine(graph.title)
         appendLine()
+        val nodesById = graph.nodes.associateBy { it.id }
         graph.nodes.forEach { node ->
             append("- **")
             append(node.type.displayName())
@@ -42,7 +43,7 @@ object AiMarkdownExporter {
             appendLine(" _(KI-Vorschlag)_")
             graph.edges.filter { it.fromNodeId == node.id }.forEach { edge ->
                 append("  - → ")
-                append(edge.toNodeId)
+                append(nodesById[edge.toNodeId]?.text ?: edge.toNodeId)
                 append(" [")
                 append(edge.type)
                 appendLine("]")

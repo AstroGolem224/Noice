@@ -100,6 +100,15 @@ class LocalGemmaEngine(context: Context) : Closeable {
                 lowMemoryDetected = true
                 closeEngine()
                 throw AppErrorException(AppError.LowMemory, cause = error)
+            } catch (error: AppErrorException) {
+                // Fachliche Fehler (GenerationTimeout, geschlossene Engine,
+                // LowMemory aus createEngine) sind kein Engine-Defekt: Die
+                // Instanz bleibt bestehen, sonst erzwingt jeder 60-s-Timeout
+                // einen kompletten Modell-Neuaufbau.
+                throw error
+            } catch (error: CancellationException) {
+                // Abbruch der aufrufenden Coroutine ist kein Engine-Fehler.
+                throw error
             } catch (error: Throwable) {
                 closeEngine()
                 throw error

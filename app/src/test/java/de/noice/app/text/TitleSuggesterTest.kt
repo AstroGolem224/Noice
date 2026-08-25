@@ -77,4 +77,17 @@ class TitleSuggesterTest {
             TitleSuggester.suggest("", SpeechLanguage.GERMAN),
         )
     }
+
+    @Test
+    fun stripsParserPrefixesViaSharedList() {
+        // Bisher nur im TaskCommandParser bekannte Präfixe werden gestutzt.
+        assertEquals(
+            "Milch kaufen",
+            TitleSuggester.suggest("todo milch kaufen", SpeechLanguage.GERMAN),
+        )
+        assertEquals(
+            "Buy milk",
+            TitleSuggester.suggest("Remember to buy milk", SpeechLanguage.ENGLISH),
+        )
+    }
 }

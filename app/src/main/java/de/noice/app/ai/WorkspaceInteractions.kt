@@ -1,5 +1,6 @@
 package de.noice.app.ai
 
+import de.noice.app.data.DerivedTextPersistencePolicy
 import de.noice.app.data.IdeaEdgeEntity
 import de.noice.app.data.IdeaNodeEntity
 import de.noice.app.data.WorkspaceEntity
@@ -16,8 +17,6 @@ data class UserDecisionOption(
 )
 
 object WorkspaceInteractions {
-    private const val SOURCE_SEPARATOR = "\u001F"
-
     fun setAccepted(node: IdeaNodeEntity, accepted: Boolean): IdeaNodeEntity =
         node.copy(accepted = accepted)
 
@@ -107,7 +106,7 @@ object WorkspaceInteractions {
                 workspaceId = workspace.id,
                 type = modelNode.type.name,
                 content = modelNode.text,
-                sourceEntryIds = modelNode.sourceIds.joinToString(SOURCE_SEPARATOR),
+                sourceEntryIds = modelNode.sourceIds.joinToString(DerivedTextPersistencePolicy.SOURCE_SEPARATOR),
                 generated = true,
                 accepted = true,
                 sortOrder = nextSortOrder + index,

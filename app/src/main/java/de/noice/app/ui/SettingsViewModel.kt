@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import de.noice.app.NoiceApplication
 import de.noice.app.speaker.SpeakerSettingsState
 import de.noice.app.speaker.TitaNetModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
@@ -53,6 +54,7 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
             }.onFailure { error ->
+                if (error is CancellationException) throw error
                 speakerStateHolder.update {
                     it.copy(
                         downloading = false,

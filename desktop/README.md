@@ -43,6 +43,16 @@ Noice Desktop then reconnects to the saved Wi-Fi or Tailscale address
 automatically. Offline PC changes stay queued until the phone is reachable.
 When both sides changed the same entry, the most recently saved version wins.
 
+## Tests
+
+```bash
+cd desktop && python3 -m pytest tests
+```
+
+The Qt tests run headless; they set `QT_QPA_PLATFORM=offscreen` themselves.
+Run pytest from the `desktop/` directory so the `noice_desktop` package is
+importable — the CI job uses this exact invocation.
+
 ## Install locally
 
 ```bash

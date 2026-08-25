@@ -25,7 +25,7 @@ class AppContainer(private val app: NoiceApplication) {
     val database by lazy { app.database }
     val entryRepository by lazy { EntryRepository(database) }
     val backupStore by lazy { RoomBackupStore(database) }
-    val cleanupActions by lazy { CleanupActionStore(database) }
+    val cleanupActions by lazy { CleanupActionStore(database, clock) }
     val aiFeatureService by lazy { AiFeatureService(app, database) }
     val cloudAiSettings by lazy { CloudAiSettingsStore(app) }
     val speakerSettings by lazy { SpeakerSettingsStore(app) }

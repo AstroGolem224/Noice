@@ -15,6 +15,48 @@ interface FeatureDao {
     @Query("SELECT * FROM note_chat_messages ORDER BY createdAt")
     suspend fun allNoteChatMessages(): List<NoteChatMessageEntity>
 
+    /*
+     * Reine ID-Queries für RoomBackupStore.existingIds() (F5): Der
+     * Restore-Abgleich darf nicht den kompletten Bestand inkl. Volltexte und
+     * Embedding-Blobs materialisieren, nur um die IDs zu vergleichen. Jede
+     * Query spiegelt exakt die Tabelle der zugehörigen all*()-Query aus
+     * snapshot(), damit die ID-Menge identisch bleibt.
+     */
+    @Query("SELECT id FROM note_chat_messages")
+    suspend fun allNoteChatMessageIds(): List<String>
+
+    @Query("SELECT id FROM derived_texts")
+    suspend fun allDerivedTextIds(): List<String>
+
+    @Query("SELECT id FROM entry_marks")
+    suspend fun allMarkIds(): List<String>
+
+    @Query("SELECT id FROM workspaces")
+    suspend fun allWorkspaceIds(): List<String>
+
+    @Query("SELECT id FROM idea_nodes")
+    suspend fun allNodeIds(): List<String>
+
+    @Query("SELECT id FROM idea_edges")
+    suspend fun allEdgeIds(): List<String>
+
+    @Query("SELECT id FROM criterion_weights")
+    suspend fun allCriterionWeightIds(): List<String>
+
+    @Query("SELECT id FROM cleanup_actions")
+    suspend fun allCleanupActionIds(): List<String>
+
+    /**
+     * Verbundschlüssel actionId + Unit-Separator + entryId, wie ihn BackupRestorePlanner aufbaut.
+     * char(31) entspricht DerivedTextPersistencePolicy.SOURCE_SEPARATOR (U+001F); SQL kann die
+     * Kotlin-Konstante nicht referenzieren.
+     */
+    @Query("SELECT actionId || char(31) || entryId FROM cleanup_source_snapshots")
+    suspend fun allCleanupSnapshotIds(): List<String>
+
+    @Query("SELECT entryId FROM entry_embeddings")
+    suspend fun allEmbeddingEntryIds(): List<String>
+
     @Query("SELECT * FROM note_chat_messages WHERE entryId = :entryId ORDER BY createdAt")
     suspend fun noteChatMessages(entryId: String): List<NoteChatMessageEntity>
 

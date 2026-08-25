@@ -99,8 +99,36 @@ class EntryRepositoryTest {
     }
 
     @Test
-    fun applySyncUpdateTruncatesOversizedText() = runBlocking {
+    fun applySyncUpdateKeepsEnumsOnUnknownValues() = runBlocking {
         val entry = sampleEntry()
+        database.entryDao().insert(entry)
+
+        // Unbekannte Enum-Werte (z. B. von einer neueren Desktop-Version)
+        // dürfen nicht das komplette Update verwerfen.
+        assertEquals(
+            "updated",
+            repository.applySyncUpdate(
+                SyncUpdate(
+                    id = entry.id,
+                    title = "Vom Desktop",
+                    transcript = "Neuer Sync-Text",
+                    kind = "NEUER_KIND",
+                    taskState = "NEUER_ZUSTAND",
+                    updatedAt = entry.updatedAt + 1,
+                ),
+            ),
+        )
+        val updated = database.entryDao().getById(entry.id)!!
+        // Rest des Updates wird übernommen …
+        assertEquals("Vom Desktop", updated.title)
+        assertEquals("Neuer Sync-Text", updated.transcript)
+        // … nur die unbekannten Enum-Werte fallen auf den bisherigen Stand zurück.
+        assertEquals(EntryKind.INBOX, updated.kind)
+        assertEquals(TaskState.OPEN, updated.taskState)
+    }
+
+    @Test
+    fun applySyncUpdateTruncatesOversizedText() = runBlocking {        val entry = sampleEntry()
         database.entryDao().insert(entry)
         val huge = "x".repeat(de.noice.app.Limits.SYNC_MAX_TEXT_LENGTH + 500)
         assertEquals(

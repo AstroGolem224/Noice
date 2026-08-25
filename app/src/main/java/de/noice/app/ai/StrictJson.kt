@@ -159,7 +159,7 @@ internal object StrictJson {
                             'n' -> result.append('\n')
                             'r' -> result.append('\r')
                             't' -> result.append('\t')
-                            'u' -> result.append(parseUnicodeEscape())
+                            'u' -> appendUnicodeEscape(result)
                             else -> fail("Invalid escape '\\$escaped'")
                         }
                     }
@@ -170,6 +170,32 @@ internal object StrictJson {
                 }
             }
             fail("Unterminated string")
+        }
+
+        /**
+         * Übernimmt ein `\uXXXX`-Escape. High-Surrogates müssen unmittelbar
+         * von einem `\u`-Low-Surrogate gefolgt sein; einsame Surrogates würden
+         * einen ungültigen String erzeugen und werden abgelehnt.
+         */
+        private fun appendUnicodeEscape(result: StringBuilder) {
+            when (val first = parseUnicodeEscape()) {
+                in '\uD800'..'\uDBFF' -> {
+                    if (position + 6 > input.length ||
+                        input[position] != '\\' || input[position + 1] != 'u'
+                    ) {
+                        fail("Lone high surrogate in unicode escape")
+                    }
+                    position += 2
+                    val second = parseUnicodeEscape()
+                    if (second !in '\uDC00'..'\uDFFF') {
+                        fail("High surrogate must be followed by a low surrogate")
+                    }
+                    result.append(first)
+                    result.append(second)
+                }
+                in '\uDC00'..'\uDFFF' -> fail("Lone low surrogate in unicode escape")
+                else -> result.append(first)
+            }
         }
 
         private fun parseUnicodeEscape(): Char {

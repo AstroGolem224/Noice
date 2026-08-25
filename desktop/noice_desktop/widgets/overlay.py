@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..paths import ICON_PATH
-from ..repository import Note
+from ..repository import Note, note_matches
 from .note_list import DateGroupedNoteList
 
 
@@ -75,13 +75,8 @@ class OverlayWindow(QWidget):
         self._apply_filter(selected.id if selected else None)
 
     def _apply_filter(self, preferred_id: str | None = None) -> None:
-        query = self.search.text().strip().casefold()
         filtered = [
-            note
-            for note in self.all_notes
-            if not query
-            or query in note.title.casefold()
-            or query in note.transcript.casefold()
+            note for note in self.all_notes if note_matches(note, self.search.text())
         ]
         self.note_list.set_notes(filtered, preferred_id)
 

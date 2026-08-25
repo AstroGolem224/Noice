@@ -1,5 +1,7 @@
 package de.noice.app.backup
 
+import de.noice.app.data.DerivedTextPersistencePolicy
+
 class BackupRestorePlanner {
     fun preview(
         backup: ValidatedBackup,
@@ -25,7 +27,7 @@ class BackupRestorePlanner {
                 criterionWeights = payload.criterionWeights.count { it.id in existing.criterionWeightIds },
                 cleanupActions = payload.cleanupActions.count { it.id in existing.cleanupActionIds },
                 cleanupSnapshots = payload.cleanupSnapshots.count {
-                    "${it.actionId}\u001F${it.entryId}" in existing.cleanupSnapshotIds
+                    "${it.actionId}${DerivedTextPersistencePolicy.SOURCE_SEPARATOR}${it.entryId}" in existing.cleanupSnapshotIds
                 },
                 noteChatMessages = payload.noteChatMessages.count {
                     it.id in existing.noteChatMessageIds

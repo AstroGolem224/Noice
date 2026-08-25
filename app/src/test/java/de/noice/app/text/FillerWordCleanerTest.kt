@@ -37,4 +37,23 @@ class FillerWordCleanerTest {
             ),
         )
     }
+
+    @Test
+    fun capitalizesLineStartAfterFillerRemoval() {
+        assertEquals(
+            "Das ist gut.",
+            FillerWordCleaner.clean("Ähm, das ist gut.", SpeechLanguage.GERMAN),
+        )
+    }
+
+    @Test
+    fun keepsMidSentenceCasingUnchanged() {
+        assertEquals(
+            "Das ist wirklich gut, aber der Rest bleibt klein.",
+            FillerWordCleaner.clean(
+                "Das ist ähm wirklich gut, aber der Rest bleibt klein.",
+                SpeechLanguage.GERMAN,
+            ),
+        )
+    }
 }

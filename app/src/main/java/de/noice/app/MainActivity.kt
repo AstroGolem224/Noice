@@ -22,9 +22,18 @@ class MainActivity : ComponentActivity() {
             NoiceTheme {
                 NoiceApp(
                     initialCaptureKind = pendingCapture.value,
-                    onInitialCaptureConsumed = { pendingCapture.value = null },
+                    onInitialCaptureConsumed = {
+                        pendingCapture.value = null
+                        // Das Extra aus dem Intent entfernen, sonst wertet
+                        // handleIntent nach einem Konfigurationswechsel
+                        // denselben Startwunsch erneut aus (F38).
+                        intent?.removeExtra(EXTRA_CAPTURE_KIND)
+                    },
                     initialSharedText = pendingSharedText.value,
-                    onInitialSharedTextConsumed = { pendingSharedText.value = null },
+                    onInitialSharedTextConsumed = {
+                        pendingSharedText.value = null
+                        intent?.removeExtra(Intent.EXTRA_TEXT)
+                    },
                 )
             }
         }

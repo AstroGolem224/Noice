@@ -160,7 +160,7 @@ class AiFeatureService(
                     workspaceId = workspaceId,
                     type = node.type.name,
                     content = node.text,
-                    sourceEntryIds = node.sourceIds.joinToString(SOURCE_SEPARATOR),
+                    sourceEntryIds = node.sourceIds.joinToString(DerivedTextPersistencePolicy.SOURCE_SEPARATOR),
                     generated = true,
                     sortOrder = index,
                 )
@@ -188,7 +188,7 @@ class AiFeatureService(
             "Bitte nimm den Knoten zuerst an."
         }
         val sourceIds = workspace.sourceEntryIds
-            .split(SOURCE_SEPARATOR)
+            .split(DerivedTextPersistencePolicy.SOURCE_SEPARATOR)
             .filter(String::isNotBlank)
         requireValid(sourceIds.isNotEmpty()) {
             "Der Workspace enthält keine Quellen."
@@ -203,7 +203,7 @@ class AiFeatureService(
         val entries = sourceIds.map(entriesById::getValue)
         val sources = entries.map { it.asSource() }
         val selectedSourceIds = selectedNode.sourceEntryIds
-            .split(SOURCE_SEPARATOR)
+            .split(DerivedTextPersistencePolicy.SOURCE_SEPARATOR)
             .filter(String::isNotBlank)
             .ifEmpty { sourceIds }
         val selected = BrainstormNode(
@@ -260,7 +260,7 @@ class AiFeatureService(
                 workspaceId = workspaceId,
                 type = type,
                 content = text,
-                sourceEntryIds = sourceIds.joinToString(SOURCE_SEPARATOR),
+                sourceEntryIds = sourceIds.joinToString(DerivedTextPersistencePolicy.SOURCE_SEPARATOR),
                 generated = true,
                 sortOrder = nodes.size,
             )
@@ -344,7 +344,8 @@ class AiFeatureService(
         rankedCandidateIds: List<String>? = null,
     ): AiFeatureResult {
         val compatible = candidates.filter {
-            it.id != selected.id && it.kind == selected.kind && it.transcript.isNotBlank()
+            it.id != selected.id && it.kind == selected.kind &&
+                it.transcript.isNotBlank() && it.archivedAt == null
         }
         val compatibleIds = compatible.mapTo(hashSetOf()) { it.id }
         val semanticRankedIds = rankedCandidateIds
@@ -447,7 +448,6 @@ class AiFeatureService(
     override fun close() = gemmaEngine.close()
 
     private companion object {
-        const val SOURCE_SEPARATOR = "\u001F"
         const val GEMMA_MODEL_SHA256 =
             "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
     }
