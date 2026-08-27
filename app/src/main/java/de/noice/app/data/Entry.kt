@@ -34,6 +34,15 @@ data class EntryEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     @ColumnInfo(defaultValue = "NULL")
     val archivedAt: Long? = null,
+    /** Local-only favourite timestamp; null means not pinned. */
+    @ColumnInfo(defaultValue = "NULL")
+    val pinnedAt: Long? = null,
+    /** 0 = normal, 1 = high, 2 = urgent. Kept deliberately reminder-free. */
+    @ColumnInfo(defaultValue = "0")
+    val taskPriority: Int = 0,
+    /** ISO-8601 local date (yyyy-MM-dd), never a notification timestamp. */
+    @ColumnInfo(defaultValue = "NULL")
+    val dueDate: String? = null,
 )
 
 /**

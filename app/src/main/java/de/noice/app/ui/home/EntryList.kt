@@ -14,12 +14,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,13 +43,19 @@ internal fun EntryList(
     emptyText: String,
     onSetKind: (EntryEntity, EntryKind) -> Unit,
     onToggleDone: (EntryEntity) -> Unit,
+    onTogglePinned: (EntryEntity) -> Unit = {},
     onDelete: (EntryEntity) -> Unit,
     onEdit: (EntryEntity) -> Unit,
     onExport: (EntryEntity) -> Unit,
     expandedDateSections: List<String>,
     onToggleDateSection: (String) -> Unit,
+    cleanupLockedEntryIds: Set<String> = emptySet(),
+    onBulkArchive: (Set<String>) -> Unit = {},
+    highlightQuery: String = "",
 ) {
     val dateGroups = remember(entries) { EntryDateSections.group(entries) }
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, top = 16.dp, end = 20.dp, bottom = 112.dp),
@@ -59,6 +69,28 @@ internal fun EntryList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
+            if (entries.isNotEmpty()) {
+                OutlinedButton(onClick = {
+                    selectionMode = !selectionMode
+                    if (!selectionMode) selectedIds = emptySet()
+                }) { Text(if (selectionMode) "Auswahl beenden" else "Mehrfach auswählen") }
+            }
+            if (selectionMode && selectedIds.isNotEmpty()) {
+                OutlinedButton(
+                    onClick = {
+                        onBulkArchive(selectedIds)
+                        selectedIds = emptySet()
+                        selectionMode = false
+                    },
+                    enabled = BulkSelection.eligibleForArchive(
+                        entries.filter { it.id in selectedIds }, cleanupLockedEntryIds,
+                    ).isNotEmpty(),
+                ) {
+                    Icon(Icons.Default.Archive, null)
+                    Spacer(Modifier.size(6.dp))
+                    Text("${selectedIds.size} archivieren")
+                }
+            }
         }
         if (entries.isEmpty()) {
             item {
@@ -108,9 +140,14 @@ internal fun EntryList(
                             marks.filter { it.entryId == entry.id },
                             onSetKind,
                             onToggleDone,
+                            onTogglePinned,
                             onDelete,
                             onEdit,
                             onExport,
+                            selectionMode,
+                            entry.id in selectedIds,
+                            { selectedIds = BulkSelection.toggle(selectedIds, it.id) },
+                            highlightQuery,
                         )
                     }
                 }

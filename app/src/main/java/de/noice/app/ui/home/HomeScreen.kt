@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsBackupRestore
@@ -38,6 +39,7 @@ import de.noice.app.data.EntryMarkEntity
 import de.noice.app.data.SpeechLanguage
 import de.noice.app.ui.NoiceBackdrop
 import de.noice.app.ui.SearchUiState
+import de.noice.app.search.SearchFacets
 import de.noice.app.ui.glass
 import de.noice.app.ui.search.SearchScreen
 
@@ -51,11 +53,20 @@ internal fun HomeScreen(
     marks: List<EntryMarkEntity>,
     searchState: SearchUiState,
     onSearch: (String) -> Unit,
+    onSetSearchFacets: (SearchFacets) -> Unit,
+    onSaveSearch: (String) -> Unit,
+    onApplySavedSearch: (de.noice.app.search.SavedSearch) -> Unit,
+    onDeleteSavedSearch: (String) -> Unit,
     selectedLanguage: SpeechLanguage,
     onLanguageChange: (SpeechLanguage) -> Unit,
     onCapture: (EntryKind) -> Unit,
+    onCreateTextNote: () -> Unit,
     onSetKind: (EntryEntity, EntryKind) -> Unit,
     onToggleDone: (EntryEntity) -> Unit,
+    onTogglePinned: (EntryEntity) -> Unit = {},
+    cleanupLockedEntryIds: Set<String> = emptySet(),
+    onRestoreArchived: (EntryEntity) -> Unit = {},
+    onBulkArchive: (Set<String>) -> Unit = {},
     onDelete: (EntryEntity) -> Unit,
     onEdit: (EntryEntity) -> Unit,
     onExport: (EntryEntity) -> Unit,
@@ -110,6 +121,9 @@ internal fun HomeScreen(
                             contentDescription = stringResource(R.string.cd_record_dream),
                         )
                     }
+                    IconButton(onClick = onCreateTextNote) {
+                        Icon(Icons.Default.Add, contentDescription = "Textnotiz erstellen")
+                    }
                     LanguageSelector(selectedLanguage, onLanguageChange)
                 },
                 )
@@ -150,24 +164,28 @@ internal fun HomeScreen(
                 HomeSection.INBOX -> EntryList(
                     title = stringResource(R.string.inbox_title),
                     subtitle = stringResource(R.string.inbox_subtitle),
-                    entries = entries.filter { it.kind == EntryKind.INBOX },
+                    entries = entries.filter { it.kind == EntryKind.INBOX && it.archivedAt == null },
                     marks = marks,
                     emptyText = stringResource(R.string.inbox_empty),
                     onSetKind = onSetKind,
                     onToggleDone = onToggleDone,
+                    onTogglePinned = onTogglePinned,
                     onDelete = onDelete,
                     onEdit = onEdit,
                     onExport = onExport,
                     expandedDateSections = expandedDateSections,
                     onToggleDateSection = onToggleDateSection,
+                    cleanupLockedEntryIds = cleanupLockedEntryIds,
+                    onBulkArchive = onBulkArchive,
                 )
                 HomeSection.COLLECTION -> CollectionScreen(
                     entries = entries.filter {
-                        it.kind == EntryKind.NOTE || it.kind == EntryKind.TASK
+                        (it.kind == EntryKind.NOTE || it.kind == EntryKind.TASK) && it.archivedAt == null
                     },
                     marks = marks,
                     onSetKind = onSetKind,
                     onToggleDone = onToggleDone,
+                    onTogglePinned = onTogglePinned,
                     onDelete = onDelete,
                     onEdit = onEdit,
                     onExport = onExport,
@@ -177,29 +195,46 @@ internal fun HomeScreen(
                 HomeSection.DREAMS -> EntryList(
                     title = stringResource(R.string.dreams_title),
                     subtitle = stringResource(R.string.dreams_subtitle),
-                    entries = entries.filter { it.kind == EntryKind.DREAM },
+                    entries = entries.filter { it.kind == EntryKind.DREAM && it.archivedAt == null },
                     marks = marks,
                     emptyText = stringResource(R.string.dreams_empty),
                     onSetKind = onSetKind,
                     onToggleDone = onToggleDone,
+                    onTogglePinned = onTogglePinned,
                     onDelete = onDelete,
                     onEdit = onEdit,
                     onExport = onExport,
                     expandedDateSections = expandedDateSections,
                     onToggleDateSection = onToggleDateSection,
+                    cleanupLockedEntryIds = cleanupLockedEntryIds,
+                    onBulkArchive = onBulkArchive,
                 )
                 HomeSection.SEARCH -> SearchScreen(
+                    // The archive facet is an opt-in search scope, so it needs the
+                    // complete visible source rather than the inbox-only subset.
                     entries = entries,
                     marks = marks,
                     searchState = searchState,
                     onSearch = onSearch,
+                    onSetFacets = onSetSearchFacets,
+                    cleanupLockedEntryIds = cleanupLockedEntryIds,
+                    onBulkArchive = onBulkArchive,
                     onSetKind = onSetKind,
                     onToggleDone = onToggleDone,
+                    onTogglePinned = onTogglePinned,
                     onDelete = onDelete,
                     onEdit = onEdit,
                     onExport = onExport,
                     expandedDateSections = expandedDateSections,
                     onToggleDateSection = onToggleDateSection,
+                    onSaveSearch = onSaveSearch,
+                    onApplySaved = onApplySavedSearch,
+                    onDeleteSaved = onDeleteSavedSearch,
+                )
+                HomeSection.ARCHIVE -> ArchiveCenter(
+                    entries = entries.filter { it.archivedAt != null },
+                    cleanupLockedEntryIds = cleanupLockedEntryIds,
+                    onRestore = onRestoreArchived,
                 )
                 }
             }

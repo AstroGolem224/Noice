@@ -189,5 +189,6 @@ class BackupRestorePlannerTest {
         override suspend fun upsertCleanupActions(values: List<de.noice.app.data.CleanupActionEntity>) = Unit
         override suspend fun upsertCleanupSnapshots(values: List<CleanupSourceSnapshotEntity>) = Unit
         override suspend fun upsertNoteChatMessages(values: List<de.noice.app.data.NoteChatMessageEntity>) = Unit
+        override suspend fun upsertEntryTags(values: List<de.noice.app.data.EntryTagEntity>) = Unit
     }
 }

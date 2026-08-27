@@ -5,6 +5,8 @@ import de.noice.app.ai.CloudAiSettingsStore
 import de.noice.app.backup.RoomBackupStore
 import de.noice.app.data.CleanupActionStore
 import de.noice.app.data.EntryRepository
+import de.noice.app.data.EntryFeatureRepository
+import de.noice.app.data.EntryEditingRepository
 import de.noice.app.search.LocalSemanticSearch
 import de.noice.app.speaker.SpeakerSettingsStateHolder
 import de.noice.app.speaker.SpeakerSettingsStore
@@ -24,6 +26,8 @@ class AppContainer(private val app: NoiceApplication) {
     val clock: AppClock = AppClock.SYSTEM
     val database by lazy { app.database }
     val entryRepository by lazy { EntryRepository(database) }
+    val entryFeatures by lazy { EntryFeatureRepository(database, clock) }
+    val entryEditing by lazy { EntryEditingRepository(database, clock) }
     val backupStore by lazy { RoomBackupStore(database) }
     val cleanupActions by lazy { CleanupActionStore(database, clock) }
     val aiFeatureService by lazy { AiFeatureService(app, database) }

@@ -89,6 +89,7 @@ fun NoiceApp(
     val pendingDeletes by entryListViewModel.pendingDeletes.collectAsStateWithLifecycle()
     val marks by entryListViewModel.marks.collectAsStateWithLifecycle()
     val entryRevisions by entryListViewModel.revisions.collectAsStateWithLifecycle()
+    val cleanupLockedEntryIds by entryListViewModel.cleanupLockedEntryIds.collectAsStateWithLifecycle()
     val backupState by backupViewModel.backupState.collectAsStateWithLifecycle()
     val aiState by aiViewModel.aiState.collectAsStateWithLifecycle()
     val aiRunStatus by aiViewModel.aiRunStatus.collectAsStateWithLifecycle()
@@ -128,6 +129,7 @@ fun NoiceApp(
     var exportingEntry by remember { mutableStateOf<EntryEntity?>(null) }
     var pendingExport by remember { mutableStateOf<Pair<String, String>?>(null) }
     var pendingCaptureKind by remember { mutableStateOf(EntryKind.INBOX) }
+    var showTextNoteDialog by rememberSaveable { mutableStateOf(false) }
     var showSettingsScreen by rememberSaveable { mutableStateOf(false) }
     var expandedDateSections by rememberSaveable {
         mutableStateOf(arrayListOf(EntryDateSections.todayKey()))
@@ -204,11 +206,20 @@ fun NoiceApp(
             marks = marks,
             searchState = searchState,
             onSearch = searchViewModel::search,
+            onSetSearchFacets = searchViewModel::setFacets,
+            onSaveSearch = searchViewModel::saveCurrent,
+            onApplySavedSearch = searchViewModel::applySaved,
+            onDeleteSavedSearch = searchViewModel::removeSaved,
             selectedLanguage = selectedLanguage,
             onLanguageChange = captureViewModel::selectLanguage,
             onCapture = beginCapture,
+            onCreateTextNote = { showTextNoteDialog = true },
             onSetKind = entryListViewModel::setKind,
             onToggleDone = entryListViewModel::toggleDone,
+            onTogglePinned = entryListViewModel::togglePinned,
+            cleanupLockedEntryIds = cleanupLockedEntryIds,
+            onRestoreArchived = { entryListViewModel.restoreArchived(it.id) },
+            onBulkArchive = entryListViewModel::archiveEntries,
             onDelete = entryListViewModel::delete,
             onEdit = { editingEntry = it },
             onExport = { exportingEntry = it },
@@ -254,11 +265,20 @@ fun NoiceApp(
                 marks = marks,
                 searchState = searchState,
                 onSearch = searchViewModel::search,
+                onSetSearchFacets = searchViewModel::setFacets,
+                onSaveSearch = searchViewModel::saveCurrent,
+                onApplySavedSearch = searchViewModel::applySaved,
+                onDeleteSavedSearch = searchViewModel::removeSaved,
                 selectedLanguage = selectedLanguage,
                 onLanguageChange = captureViewModel::selectLanguage,
                 onCapture = beginCapture,
+                onCreateTextNote = { showTextNoteDialog = true },
                 onSetKind = entryListViewModel::setKind,
                 onToggleDone = entryListViewModel::toggleDone,
+                onTogglePinned = entryListViewModel::togglePinned,
+                cleanupLockedEntryIds = cleanupLockedEntryIds,
+                onRestoreArchived = { entryListViewModel.restoreArchived(it.id) },
+                onBulkArchive = entryListViewModel::archiveEntries,
                 onDelete = entryListViewModel::delete,
                 onEdit = { editingEntry = it },
                 onExport = { exportingEntry = it },
@@ -291,6 +311,17 @@ fun NoiceApp(
         }
     }
 
+    if (showTextNoteDialog) {
+        TextNoteDialog(
+            language = selectedLanguage,
+            onDismiss = { showTextNoteDialog = false },
+            onSave = { title, text ->
+                entryListViewModel.createTextNote(title, text, selectedLanguage)
+                showTextNoteDialog = false
+            },
+        )
+    }
+
     editingEntry?.let { entry ->
         EditEntryDialog(
             entry = entry,
@@ -303,13 +334,21 @@ fun NoiceApp(
             },
             revisions = entryRevisions,
             onDismiss = { editingEntry = null },
-            onSave = { title, transcript ->
-                entryListViewModel.updateEntry(entry, title, transcript)
+            onSave = { title, transcript, priority, dueDate ->
+                if (entry.kind == EntryKind.TASK) {
+                    entryListViewModel.updateTaskEntry(entry, title, transcript, priority, dueDate)
+                } else {
+                    entryListViewModel.updateEntry(entry, title, transcript)
+                }
                 editingEntry = null
             },
             onMark = { text, start, end -> entryListViewModel.addMark(entry, text, start, end) },
             onDeleteMark = entryListViewModel::deleteMark,
             onLoadRevisions = { entryListViewModel.loadRevisions(entry.id) },
+            onRestoreRevision = { revisionId ->
+                entryListViewModel.restoreRevision(entry.id, revisionId)
+                editingEntry = null
+            },
             aiBusy = aiRunStatus != null,
             onSummarize = {
                 editingEntry = null
@@ -636,6 +675,51 @@ fun NoiceApp(
             AiRunStatusBanner(status, aiViewModel::cancelAiGeneration)
         }
     }
+}
+
+@Composable
+private fun TextNoteDialog(
+    language: de.noice.app.data.SpeechLanguage,
+    onDismiss: () -> Unit,
+    onSave: (title: String, text: String) -> Unit,
+) {
+    var title by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Textnotiz") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Lokale ${language.label}-Notiz – ohne Mikrofon und ohne Aufnahme.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.field_title)) },
+                    singleLine = true,
+                )
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.field_text)) },
+                    minLines = 4,
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSave(title, text) }, enabled = text.isNotBlank()) {
+                Text(stringResource(R.string.action_save))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable

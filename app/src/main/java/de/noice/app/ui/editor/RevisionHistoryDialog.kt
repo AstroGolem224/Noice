@@ -33,7 +33,6 @@ import de.noice.app.ui.formatDate
  * Verlauf-Sheet zur Bearbeitungs-Historie (P33): Liste der gesicherten
  * Revisionen (Zeitpunkt + damaliger Titel), per Antippen wechselt die
  * Ansicht in den Wort-Diff zwischen der Revision und dem aktuellen Stand.
- * Reine Anzeige – bewusst ohne Wiederherstellen-Funktion.
  */
 @Composable
 internal fun RevisionHistoryDialog(
@@ -41,6 +40,7 @@ internal fun RevisionHistoryDialog(
     currentTranscript: String,
     revisions: List<EntryRevisionEntity>,
     onDismiss: () -> Unit,
+    onRestore: (String) -> Unit,
 ) {
     var selected by remember { mutableStateOf<EntryRevisionEntity?>(null) }
     AlertDialog(
@@ -65,8 +65,12 @@ internal fun RevisionHistoryDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_close))
+            TextButton(
+                onClick = {
+                    selected?.let { onRestore(it.id) } ?: onDismiss()
+                },
+            ) {
+                Text(stringResource(if (selected == null) R.string.action_close else R.string.backup_restore))
             }
         },
         dismissButton = if (selected != null) {

@@ -9,6 +9,27 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FeatureDao {
+    @Query("SELECT * FROM entry_tags WHERE entryId = :entryId ORDER BY normalizedName")
+    suspend fun tagsForEntry(entryId: String): List<EntryTagEntity>
+
+    @Query("SELECT * FROM entry_tags")
+    suspend fun allEntryTags(): List<EntryTagEntity>
+
+    @Query("SELECT entryId || char(31) || normalizedName FROM entry_tags")
+    suspend fun allEntryTagIds(): List<String>
+
+    @Query("DELETE FROM entry_tags WHERE entryId = :entryId")
+    suspend fun deleteTagsForEntry(entryId: String)
+
+    @Query("DELETE FROM entry_tags")
+    suspend fun deleteAllEntryTags()
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertTags(values: List<EntryTagEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEntryTags(values: List<EntryTagEntity>)
+
     @Query("SELECT * FROM note_chat_messages ORDER BY createdAt")
     fun observeAllNoteChatMessages(): Flow<List<NoteChatMessageEntity>>
 

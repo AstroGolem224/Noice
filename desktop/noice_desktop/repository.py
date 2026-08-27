@@ -152,6 +152,10 @@ class Note:
     created_at: int
     updated_at: int
     archived_at: int | None = None
+    pinned_at: int | None = None
+    task_priority: int = 0
+    due_date: str | None = None
+    tags: tuple[str, ...] = ()
     marks: tuple[TextMark, ...] = ()
     derived_texts: tuple[DerivedText, ...] = ()
     workspaces: tuple[Workspace, ...] = ()
@@ -482,11 +486,15 @@ class NoiceRepository:
                 row[1] for row in connection.execute("PRAGMA table_info(entries)").fetchall()
             }
             archived_expression = "archivedAt" if "archivedAt" in entry_columns else "NULL AS archivedAt"
+            pinned_expression = "pinnedAt" if "pinnedAt" in entry_columns else "NULL AS pinnedAt"
+            priority_expression = "taskPriority" if "taskPriority" in entry_columns else "0 AS taskPriority"
+            due_expression = "dueDate" if "dueDate" in entry_columns else "NULL AS dueDate"
             rows = connection.execute(
                 f"""
                 SELECT id, title, transcript, rawTranscript, processingModel,
                        kind, taskState, language, audioPath, durationMs,
-                       createdAt, updatedAt, {archived_expression}
+                       createdAt, updatedAt, {archived_expression}, {pinned_expression},
+                       {priority_expression}, {due_expression}
                 FROM entries
                 ORDER BY createdAt DESC
                 """
@@ -497,6 +505,12 @@ class NoiceRepository:
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 ).fetchall()
             }
+            tags_by_entry: dict[str, list[str]] = {}
+            if "entry_tags" in table_names:
+                for tag in connection.execute(
+                    "SELECT entryId, normalizedName FROM entry_tags ORDER BY normalizedName"
+                ).fetchall():
+                    tags_by_entry.setdefault(tag["entryId"], []).append(tag["normalizedName"])
             marks_by_entry: dict[str, list[TextMark]] = {}
             if "entry_marks" in table_names:
                 for mark in connection.execute(
@@ -650,6 +664,10 @@ class NoiceRepository:
                     created_at=row["createdAt"],
                     updated_at=row["updatedAt"],
                     archived_at=row["archivedAt"],
+                    pinned_at=row["pinnedAt"],
+                    task_priority=row["taskPriority"],
+                    due_date=row["dueDate"],
+                    tags=tuple(tags_by_entry.get(row["id"], ())),
                     marks=tuple(marks_by_entry.get(row["id"], ())),
                     derived_texts=tuple(derived_by_entry.get(row["id"], ())),
                     workspaces=tuple(workspaces_by_entry.get(row["id"], ())),

@@ -14,11 +14,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Note
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
@@ -52,16 +56,23 @@ import de.noice.app.text.MarkRange
 import de.noice.app.text.MarkedText
 import de.noice.app.ui.GlassPane
 import de.noice.app.ui.formatTime
+import de.noice.app.search.SearchHighlight
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 internal fun EntryCard(
     entry: EntryEntity,
     marks: List<EntryMarkEntity>,
     onSetKind: (EntryEntity, EntryKind) -> Unit,
     onToggleDone: (EntryEntity) -> Unit,
+    onTogglePinned: (EntryEntity) -> Unit = {},
     onDelete: (EntryEntity) -> Unit,
     onEdit: (EntryEntity) -> Unit,
     onExport: (EntryEntity) -> Unit,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelected: (EntryEntity) -> Unit = {},
+    highlightQuery: String = "",
 ) {
     val context = LocalContext.current
     var confirmCalendar by remember(entry.id) { mutableStateOf(false) }
@@ -72,6 +83,14 @@ internal fun EntryCard(
     ) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                if (selectionMode) {
+                    IconButton(onClick = { onToggleSelected(entry) }) {
+                        Icon(
+                            if (selected) Icons.Default.CheckBox else Icons.Outlined.CheckBoxOutlineBlank,
+                            contentDescription = if (selected) "Auswahl entfernen" else "Auswählen",
+                        )
+                    }
+                }
                 Icon(
                     when (entry.kind) {
                         EntryKind.INBOX -> Icons.Default.Inbox
@@ -126,6 +145,14 @@ internal fun EntryCard(
                         )
                     }
                 }
+                IconButton(onClick = { onTogglePinned(entry) }) {
+                    Icon(
+                        if (entry.pinnedAt == null) Icons.Outlined.StarBorder else Icons.Default.Star,
+                        contentDescription = if (entry.pinnedAt == null) "Favorit setzen" else "Favorit entfernen",
+                        tint = if (entry.pinnedAt == null) MaterialTheme.colorScheme.outline
+                        else MaterialTheme.colorScheme.primary,
+                    )
+                }
                 IconButton(onClick = { onEdit(entry) }) {
                     Icon(
                         Icons.Default.Edit,
@@ -165,6 +192,13 @@ internal fun EntryCard(
                             it.end,
                         )
                     }
+                    SearchHighlight.ranges(entry.transcript, highlightQuery).forEach { range ->
+                        addStyle(
+                            SpanStyle(background = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.32f)),
+                            range.first,
+                            range.last + 1,
+                        )
+                    }
                 }
                 Text(
                     markedTranscript,
@@ -172,6 +206,18 @@ internal fun EntryCard(
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (entry.kind == EntryKind.TASK && (entry.taskPriority > 0 || entry.dueDate != null)) {
+                Text(
+                    buildString {
+                        if (entry.taskPriority > 0) append(if (entry.taskPriority == 2) "Dringend" else "Hoch")
+                        if (entry.taskPriority > 0 && entry.dueDate != null) append(" · ")
+                        entry.dueDate?.let { append("Fällig: $it") }
+                    },
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary,
                 )
             }
             if (entry.kind == EntryKind.INBOX) {

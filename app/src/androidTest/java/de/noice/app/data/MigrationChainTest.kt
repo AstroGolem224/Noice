@@ -14,10 +14,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Zieht eine Datenbank vom Ur-Schema v1 durch alle Migrationen bis v7.
+ * Zieht eine Datenbank vom Ur-Schema v1 durch alle Migrationen bis v8.
  * Für v1 existiert keine exportierte Schema-JSON mehr, daher wird die
  * Datenbank hier manuell im damaligen Format angelegt; die Validierung
- * erfolgt gegen das exportierte v7-Schema.
+ * erfolgt gegen das exportierte v8-Schema.
  */
 @RunWith(AndroidJUnit4::class)
 class MigrationChainTest {
@@ -30,12 +30,12 @@ class MigrationChainTest {
     )
 
     @Test
-    fun migration1To7PreservesAllEntries() {
+    fun migration1To8PreservesAllEntries() {
         createVersion1Database()
 
         val migrated = migration.runMigrationsAndValidate(
             DB_NAME,
-            7,
+            8,
             true,
             NoiceDatabase.MIGRATION_1_2,
             NoiceDatabase.MIGRATION_2_3,
@@ -43,6 +43,7 @@ class MigrationChainTest {
             NoiceDatabase.MIGRATION_4_5,
             NoiceDatabase.MIGRATION_5_6,
             NoiceDatabase.MIGRATION_6_7,
+            NoiceDatabase.MIGRATION_7_8,
         )
         migrated.query("SELECT COUNT(*) FROM entries").use {
             assertTrue(it.moveToFirst())
@@ -92,6 +93,41 @@ class MigrationChainTest {
         migrated.query("SELECT COUNT(*) FROM entries WHERE id='existing'").use {
             assertTrue(it.moveToFirst())
             assertEquals(1, it.getInt(0))
+        }
+        migrated.close()
+    }
+
+    @Test
+    fun migration7To8PreservesEntryAndEnforcesTagForeignKey() {
+        migration.createDatabase(DB_NAME, 7).apply {
+            execSQL(
+                """
+                INSERT INTO entries(id,title,transcript,rawTranscript,processingModel,kind,taskState,
+                    language,audioPath,durationMs,createdAt,updatedAt,archivedAt)
+                VALUES('existing','Titel','Text','Roh','Parakeet','TASK','OPEN','GERMAN','',10,100,200,NULL)
+                """.trimIndent(),
+            )
+            close()
+        }
+        val migrated = migration.runMigrationsAndValidate(
+            DB_NAME, 8, true, NoiceDatabase.MIGRATION_7_8,
+        )
+        migrated.query("SELECT pinnedAt, taskPriority, dueDate, rawTranscript FROM entries WHERE id='existing'").use {
+            assertTrue(it.moveToFirst())
+            assertEquals(null, it.getString(0))
+            assertEquals(0, it.getInt(1))
+            assertEquals(null, it.getString(2))
+            assertEquals("Roh", it.getString(3))
+        }
+        // MigrationTestHelper öffnet die rohe SQLite-Verbindung; Room aktiviert
+        // Fremdschlüssel im regulären Betrieb selbst.
+        migrated.execSQL("PRAGMA foreign_keys=ON")
+        migrated.execSQL("INSERT INTO entry_tags(entryId, normalizedName) VALUES('existing','arbeit')")
+        try {
+            migrated.execSQL("INSERT INTO entry_tags(entryId, normalizedName) VALUES('missing','ungültig')")
+            throw AssertionError("foreign key must reject unknown entry")
+        } catch (_: android.database.sqlite.SQLiteConstraintException) {
+            // expected
         }
         migrated.close()
     }

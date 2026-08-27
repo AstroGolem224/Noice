@@ -22,6 +22,7 @@ class EntryRepositoryTest {
         NoiceDatabase::class.java,
     ).allowMainThreadQueries().build()
     private val repository = EntryRepository(database)
+    private val editingRepository = EntryEditingRepository(database)
 
     @After
     fun close() {
@@ -45,7 +46,7 @@ class EntryRepositoryTest {
             ),
         )
 
-        repository.updateEntry(entry, "Neuer Titel", "Hallo weite Welt da draussen")
+        editingRepository.updateEntry(entry, "Neuer Titel", "Hallo weite Welt da draussen")
 
         val updated = database.entryDao().getById(entry.id)!!
         assertEquals("Neuer Titel", updated.title)
@@ -167,9 +168,9 @@ class EntryRepositoryTest {
         val entry = sampleEntry()
         database.entryDao().insert(entry)
 
-        repository.updateEntry(entry, "Neuer Titel", "Ganz anderer Text")
+        editingRepository.updateEntry(entry, "Neuer Titel", "Ganz anderer Text")
 
-        val revisions = repository.revisionsFor(entry.id)
+        val revisions = editingRepository.revisionsFor(entry.id)
         assertEquals(1, revisions.size)
         // Gesichert wird der Stand VOR der Bearbeitung.
         assertEquals(entry.title, revisions.single().title)
@@ -177,8 +178,8 @@ class EntryRepositoryTest {
 
         // Unverändertes Speichern erzeugt keine Revision.
         val updated = database.entryDao().getById(entry.id)!!
-        repository.updateEntry(updated, updated.title, updated.transcript)
-        assertEquals(1, repository.revisionsFor(entry.id).size)
+        editingRepository.updateEntry(updated, updated.title, updated.transcript)
+        assertEquals(1, editingRepository.revisionsFor(entry.id).size)
 
         // Sync-Schreibzugriffe erzeugen bewusst keine Revision.
         repository.applySyncUpdate(
@@ -191,7 +192,26 @@ class EntryRepositoryTest {
                 updatedAt = updated.updatedAt + 1,
             ),
         )
-        assertEquals(1, repository.revisionsFor(entry.id).size)
+        assertEquals(1, editingRepository.revisionsFor(entry.id).size)
+    }
+
+    @Test
+    fun taskSaveCombinesTextAndMetadataFromFreshRow() = runBlocking {
+        val entry = sampleEntry().copy(kind = EntryKind.TASK, pinnedAt = 11L)
+        database.entryDao().insert(entry)
+        // Simulate a metadata write that happened after the editor opened.
+        database.entryDao().update(entry.copy(taskState = TaskState.DONE, updatedAt = 3_000))
+
+        editingRepository.updateTaskEntry(entry.id, "Neu", "Neuer Text", 2, "2030-01-02")
+
+        val saved = database.entryDao().getById(entry.id)!!
+        assertEquals("Neu", saved.title)
+        assertEquals("Neuer Text", saved.transcript)
+        assertEquals(TaskState.DONE, saved.taskState)
+        assertEquals(11L, saved.pinnedAt)
+        assertEquals(2, saved.taskPriority)
+        assertEquals("2030-01-02", saved.dueDate)
+        assertEquals(entry.rawTranscript, saved.rawTranscript)
     }
 
     @Test
@@ -201,7 +221,7 @@ class EntryRepositoryTest {
             override fun nowMillis(): Long = ++tick
             override fun elapsedRealtime(): Long = tick
         }
-        val tickingRepository = EntryRepository(database, tickingClock)
+        val tickingRepository = EntryEditingRepository(database, tickingClock)
         val entry = sampleEntry()
         database.entryDao().insert(entry)
 

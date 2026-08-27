@@ -22,6 +22,7 @@ internal class ModelOutputException(message: String) : IllegalArgumentException(
 internal object StrictJson {
     private const val MAX_INPUT_CHARS = 100_000
     private const val MAX_DEPTH = 32
+    private const val UNICODE_ESCAPE_LENGTH = 6
 
     fun parse(input: String): JsonValue {
         if (input.length > MAX_INPUT_CHARS) {
@@ -180,7 +181,7 @@ internal object StrictJson {
         private fun appendUnicodeEscape(result: StringBuilder) {
             when (val first = parseUnicodeEscape()) {
                 in '\uD800'..'\uDBFF' -> {
-                    if (position + 6 > input.length ||
+                    if (position + UNICODE_ESCAPE_LENGTH > input.length ||
                         input[position] != '\\' || input[position + 1] != 'u'
                     ) {
                         fail("Lone high surrogate in unicode escape")

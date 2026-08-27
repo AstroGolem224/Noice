@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength", "MagicNumber")
+
 package de.noice.app.ui
 
 import android.app.Application
@@ -6,6 +8,9 @@ import androidx.lifecycle.viewModelScope
 import de.noice.app.Limits
 import de.noice.app.NoiceApplication
 import de.noice.app.data.EntryEntity
+import de.noice.app.search.SearchFacets
+import de.noice.app.search.SavedSearch
+import de.noice.app.search.SavedSearchStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -23,15 +28,20 @@ data class SearchUiState(
     val semanticRankingUsed: Boolean = false,
     val modelInstalled: Boolean = false,
     val message: String? = null,
+    val facets: SearchFacets = SearchFacets(),
+    val tagsByEntryId: Map<String, Set<String>> = emptyMap(),
+    val savedSearches: List<SavedSearch> = emptyList(),
 )
 
 class SearchViewModel(application: Application) : AndroidViewModel(application) {
     private val container = (application as NoiceApplication).container
     private val dao = container.database.entryDao()
     private val semanticSearch = container.semanticSearch
+    private val featureDao = container.database.featureDao()
+    private val savedSearchStore = SavedSearchStore(application)
 
     private val _searchState = MutableStateFlow(
-        SearchUiState(modelInstalled = semanticSearch.isInstalled),
+        SearchUiState(modelInstalled = semanticSearch.isInstalled, savedSearches = savedSearchStore.load()),
     )
     val searchState: StateFlow<SearchUiState> = _searchState.asStateFlow()
     private val entries: StateFlow<List<EntryEntity>> = dao.observeAll()
@@ -55,6 +65,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         searchJob = viewModelScope.launch {
             delay(Limits.SEARCH_DEBOUNCE_MS)
             val snapshot = entries.value.ifEmpty { dao.getAll() }
+            val tags = featureDao.allEntryTags().groupBy({ it.entryId }, { it.normalizedName })
+                .mapValues { it.value.toSet() }
             runCatching { semanticSearch.search(query, snapshot) }
                 .onSuccess { result ->
                     _searchState.value = SearchUiState(
@@ -67,6 +79,8 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                         } else {
                             null
                         },
+                        facets = _searchState.value.facets,
+                        tagsByEntryId = tags,
                     )
                 }
                 .onFailure { error ->
@@ -75,8 +89,35 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                         query = query,
                         modelInstalled = semanticSearch.isInstalled,
                         message = error.message ?: "Lokale Suche fehlgeschlagen.",
+                        facets = _searchState.value.facets,
+                        tagsByEntryId = tags,
                     )
                 }
         }
+    }
+
+    /** Facets only filter already-local results; no network or model download is triggered. */
+    fun setFacets(facets: SearchFacets) {
+        _searchState.value = _searchState.value.copy(facets = facets)
+        if (_searchState.value.query.isNotBlank()) search(_searchState.value.query)
+    }
+
+    fun saveCurrent(name: String) {
+        val current = _searchState.value
+        val next = (current.savedSearches.filterNot { it.name == name } + SavedSearch(name, current.query, current.facets))
+            .takeLast(20)
+        savedSearchStore.save(next)
+        _searchState.value = current.copy(savedSearches = next)
+    }
+
+    fun removeSaved(name: String) {
+        val next = _searchState.value.savedSearches.filterNot { it.name == name }
+        savedSearchStore.save(next)
+        _searchState.value = _searchState.value.copy(savedSearches = next)
+    }
+
+    fun applySaved(saved: SavedSearch) {
+        _searchState.value = _searchState.value.copy(facets = saved.facets)
+        search(saved.query)
     }
 }

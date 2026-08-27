@@ -1,3 +1,5 @@
+@file:Suppress("MaxLineLength")
+
 package de.noice.app.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,6 +48,7 @@ import de.noice.app.ai.CloudAiProvider
 import de.noice.app.speaker.SpeakerSettingsState
 import de.noice.app.speaker.TitaNetModel
 import de.noice.app.ui.GlassPane
+import de.noice.app.ui.ModelReadiness
 import de.noice.app.ui.NoiceBackdrop
 import de.noice.app.ui.glass
 
@@ -61,6 +65,8 @@ internal fun SettingsScreen(
     onBackupImport: () -> Unit,
 ) {
     var showCloudSettings by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val modelStatus = remember { ModelReadiness.inspect(context) }
     NoiceBackdrop(Modifier.fillMaxSize()) {
         Scaffold(
             containerColor = Color.Transparent,
@@ -100,6 +106,20 @@ internal fun SettingsScreen(
                 contentPadding = PaddingValues(vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
+                item {
+                    GlassPane(
+                        modifier = Modifier.fillMaxWidth(), radius = 24.dp, padding = PaddingValues(18.dp),
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Lokale Modellbereitschaft", style = MaterialTheme.typography.titleMedium)
+                            Text("Nur Status – es werden keine Downloads automatisch gestartet.", style = MaterialTheme.typography.bodySmall)
+                            modelStatus.forEach { status ->
+                                Text("${if (status.ready) "Bereit" else "Nicht installiert"}: ${status.label}")
+                                Text(status.hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
                 item {
                     GlassPane(
                         modifier = Modifier.fillMaxWidth(),

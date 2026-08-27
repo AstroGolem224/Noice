@@ -17,84 +17,7 @@ import de.noice.app.data.NoteChatMessageEntity
 import java.util.Base64
 
 internal object BackupJson {
-    fun encodeManifest(value: BackupManifest): ByteArray = JsonCodec.stringify(
-        linkedMapOf(
-            "formatVersion" to value.formatVersion,
-            "appVersion" to value.appVersion,
-            "createdAt" to value.createdAt,
-            "counts" to value.counts.toJson(),
-            "files" to value.files.map {
-                linkedMapOf("path" to it.path, "size" to it.size, "sha256" to it.sha256)
-            },
-        ),
-    ).toByteArray(Charsets.UTF_8)
-
-    fun decodeManifest(bytes: ByteArray): BackupManifest {
-        val root = JsonCodec.parse(bytes.toString(Charsets.UTF_8)).objectValue("manifest")
-        val files = root.array("files").map { raw ->
-            val item = raw.objectValue("manifest.files[]")
-            BackupFileRecord(
-                path = item.string("path"),
-                size = item.long("size"),
-                sha256 = item.string("sha256"),
-            )
-        }
-        val counts = root.objectField("counts")
-        return BackupManifest(
-            formatVersion = root.int("formatVersion"),
-            appVersion = root.string("appVersion"),
-            createdAt = root.long("createdAt"),
-            files = files,
-            counts = BackupCounts(
-                entries = counts.int("entries"),
-                derivedTexts = counts.int("derivedTexts"),
-                marks = counts.int("marks"),
-                workspaces = counts.int("workspaces"),
-                nodes = counts.int("nodes"),
-                edges = counts.int("edges"),
-                embeddings = counts.int("embeddings"),
-                criterionWeights = counts.intOrZero("criterionWeights"),
-                cleanupActions = counts.intOrZero("cleanupActions"),
-                cleanupSnapshots = counts.intOrZero("cleanupSnapshots"),
-                noteChatMessages = counts.intOrZero("noteChatMessages"),
-            ),
-        )
-    }
-
-    fun encodeEntries(values: List<EntryEntity>) = encodeArray(values) {
-        linkedMapOf(
-            "id" to it.id,
-            "title" to it.title,
-            "transcript" to it.transcript,
-            "rawTranscript" to it.rawTranscript,
-            "processingModel" to it.processingModel,
-            "kind" to it.kind.name,
-            "taskState" to it.taskState.name,
-            "language" to it.language.name,
-            "durationMs" to it.durationMs,
-            "createdAt" to it.createdAt,
-            "updatedAt" to it.updatedAt,
-            "archivedAt" to it.archivedAt,
-        )
-    }
-
-    fun decodeEntries(bytes: ByteArray) = decodeArray(bytes, "entries") {
-        EntryEntity(
-            id = it.string("id"),
-            title = it.string("title"),
-            transcript = it.string("transcript"),
-            rawTranscript = it.string("rawTranscript"),
-            processingModel = it.string("processingModel"),
-            kind = it.enum("kind"),
-            taskState = it.enum("taskState"),
-            language = it.enum("language"),
-            audioPath = "",
-            durationMs = it.long("durationMs"),
-            createdAt = it.long("createdAt"),
-            updatedAt = it.long("updatedAt"),
-            archivedAt = it.nullableLong("archivedAt"),
-        )
-    }
+    fun encodeManifest(value: BackupManifest): ByteArray = ManifestBackupJson.encode(value)
 
     fun encodeDerivedTexts(values: List<DerivedTextEntity>) = encodeArray(values) {
         linkedMapOf(
@@ -344,20 +267,6 @@ internal object BackupJson {
         )
     }
 
-    private fun BackupCounts.toJson() = linkedMapOf(
-        "entries" to entries,
-        "derivedTexts" to derivedTexts,
-        "marks" to marks,
-        "workspaces" to workspaces,
-        "nodes" to nodes,
-        "edges" to edges,
-        "embeddings" to embeddings,
-        "criterionWeights" to criterionWeights,
-        "cleanupActions" to cleanupActions,
-        "cleanupSnapshots" to cleanupSnapshots,
-        "noteChatMessages" to noteChatMessages,
-    )
-
     private fun <T> encodeArray(values: List<T>, map: (T) -> Map<String, Any?>): ByteArray =
         JsonCodec.stringify(values.map(map)).toByteArray(Charsets.UTF_8)
 
@@ -377,28 +286,35 @@ internal object BackupJson {
         }
 }
 
-private fun Any?.objectValue(label: String): Map<String, Any?> {
+internal fun Any?.objectValue(label: String): Map<String, Any?> {
     @Suppress("UNCHECKED_CAST")
     return this as? Map<String, Any?> ?: throw BackupValidationException("$label must be an object")
 }
 
-private fun Any?.arrayValue(label: String): List<Any?> =
+internal fun Any?.arrayValue(label: String): List<Any?> =
     this as? List<Any?> ?: throw BackupValidationException("$label must be an array")
 
-private fun Map<String, Any?>.string(name: String): String =
+internal fun Map<String, Any?>.string(name: String): String =
     this[name] as? String ?: throw BackupValidationException("$name must be a string")
 
-private fun Map<String, Any?>.long(name: String): Long =
+internal fun Map<String, Any?>.long(name: String): Long =
     (this[name] as? Number)?.toLong() ?: throw BackupValidationException("$name must be a number")
 
-private fun Map<String, Any?>.nullableLong(name: String): Long? =
+internal fun Map<String, Any?>.nullableLong(name: String): Long? =
     when (val value = this[name]) {
         null -> null
         is Number -> value.toLong()
         else -> throw BackupValidationException("$name must be a number or null")
     }
 
-private fun Map<String, Any?>.int(name: String): Int {
+internal fun Map<String, Any?>.nullableString(name: String): String? =
+    when (val value = this[name]) {
+        null -> null
+        is String -> value
+        else -> throw BackupValidationException("$name must be a string or null")
+    }
+
+internal fun Map<String, Any?>.int(name: String): Int {
     val value = long(name)
     if (value !in Int.MIN_VALUE..Int.MAX_VALUE) {
         throw BackupValidationException("$name is out of range")
@@ -406,22 +322,19 @@ private fun Map<String, Any?>.int(name: String): Int {
     return value.toInt()
 }
 
-private fun Map<String, Any?>.intOrZero(name: String): Int =
+internal fun Map<String, Any?>.intOrZero(name: String): Int =
     if (containsKey(name)) int(name) else 0
 
-private fun Map<String, Any?>.boolean(name: String): Boolean =
-    this[name] as? Boolean ?: throw BackupValidationException("$name must be a boolean")
+internal fun Map<String, Any?>.array(name: String): List<Any?> = this[name].arrayValue(name)
 
-private fun Map<String, Any?>.array(name: String): List<Any?> = this[name].arrayValue(name)
-
-private fun Map<String, Any?>.objectField(name: String): Map<String, Any?> =
+internal fun Map<String, Any?>.objectField(name: String): Map<String, Any?> =
     this[name].objectValue(name)
 
 /**
  * Small strict JSON codec kept inside the backup boundary. It avoids Android
  * framework JSON classes, so the exact archive format is testable on the JVM.
  */
-private object JsonCodec {
+internal object JsonCodec {
     fun parse(value: String): Any? = Parser(value).parse()
 
     fun stringify(value: Any?): String = buildString { appendValue(value) }

@@ -6,6 +6,8 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
@@ -27,7 +29,7 @@ class NoiceBackupArchive(
     ): BackupManifest {
         require(appVersion.isNotBlank()) { "appVersion must not be blank" }
         val files = linkedMapOf(
-            ENTRIES_PATH to BackupJson.encodeEntries(payload.entries),
+            ENTRIES_PATH to EntryBackupJson.encode(payload.entries),
             DERIVED_TEXTS_PATH to BackupJson.encodeDerivedTexts(payload.derivedTexts),
             MARKS_PATH to BackupJson.encodeMarks(payload.marks),
             WORKSPACES_PATH to BackupJson.encodeWorkspaces(payload.workspaces),
@@ -38,6 +40,7 @@ class NoiceBackupArchive(
             CLEANUP_ACTIONS_PATH to BackupJson.encodeCleanupActions(payload.cleanupActions),
             CLEANUP_SNAPSHOTS_PATH to BackupJson.encodeCleanupSnapshots(payload.cleanupSnapshots),
             NOTE_CHAT_MESSAGES_PATH to BackupJson.encodeNoteChatMessages(payload.noteChatMessages),
+            ENTRY_TAGS_PATH to EntryTagBackupJson.encode(payload.entryTags),
         )
         files.forEach { (path, content) ->
             require(content.size <= limits.maxFileBytes) { "$path exceeds the backup file limit" }
@@ -52,7 +55,7 @@ class NoiceBackupArchive(
             counts = payload.counts(),
         )
         ZipOutputStream(output.buffered()).use { zip ->
-            writeEntry(zip, MANIFEST_PATH, BackupJson.encodeManifest(manifest))
+            writeEntry(zip, MANIFEST_PATH, ManifestBackupJson.encode(manifest))
             files.forEach { (path, content) -> writeEntry(zip, path, content) }
         }
         return manifest
@@ -68,30 +71,44 @@ class NoiceBackupArchive(
 
     fun validate(input: InputStream): ValidatedBackup {
         val files = readZip(input)
+        val manifest = validateManifest(files)
+        validateFileRecords(files, manifest)
+        val payload = decodePayload(files)
+        if (payload.counts() != manifest.counts) {
+            throw BackupValidationException("Manifest counts do not match backup contents")
+        }
+        validateDomain(payload, manifest.formatVersion)
+        return ValidatedBackup(
+            manifest = manifest,
+            payload = payload,
+            archiveBytes = files.values.sumOf { it.size.toLong() },
+        )
+    }
+
+    private fun validateManifest(files: Map<String, ByteArray>): BackupManifest {
         val manifestBytes = files[MANIFEST_PATH]
-            ?: throw BackupValidationException("Archive has no $MANIFEST_PATH")
-        val manifest = BackupJson.decodeManifest(manifestBytes)
-        if (manifest.formatVersion !in 1..NOICE_BACKUP_FORMAT_VERSION) {
-            throw BackupValidationException(
-                "Unsupported backup format ${manifest.formatVersion}; expected $NOICE_BACKUP_FORMAT_VERSION",
-            )
-        }
-        if (manifest.appVersion.isBlank()) {
-            throw BackupValidationException("Manifest appVersion is blank")
-        }
+        validateBackup(manifestBytes != null, "Archive has no $MANIFEST_PATH")
+        val manifest = ManifestBackupJson.decode(requireNotNull(manifestBytes))
+        validateBackup(
+            manifest.formatVersion in 1..NOICE_BACKUP_FORMAT_VERSION,
+            "Unsupported backup format ${manifest.formatVersion}; expected $NOICE_BACKUP_FORMAT_VERSION",
+        )
+        validateBackup(manifest.appVersion.isNotBlank(), "Manifest appVersion is blank")
         val records = manifest.files.associateByStrict { it.path }
         val archiveDataPaths = files.keys - MANIFEST_PATH
-        if (records.keys != archiveDataPaths) {
-            throw BackupValidationException("Manifest file list does not match archive contents")
-        }
+        validateBackup(records.keys == archiveDataPaths, "Manifest file list does not match archive contents")
         val expectedPaths = when (manifest.formatVersion) {
             1 -> V1_DATA_PATHS
             2 -> V2_DATA_PATHS
+            BACKUP_FORMAT_V3 -> V3_DATA_PATHS
             else -> DATA_PATHS
         }
-        if (records.keys != expectedPaths) {
-            throw BackupValidationException("Backup data file set is incomplete or unknown")
-        }
+        validateBackup(records.keys == expectedPaths, "Backup data file set is incomplete or unknown")
+        return manifest
+    }
+
+    private fun validateFileRecords(files: Map<String, ByteArray>, manifest: BackupManifest) {
+        val records = manifest.files.associateByStrict { it.path }
         records.forEach { (path, record) ->
             validatePath(path)
             val content = files.getValue(path)
@@ -104,8 +121,10 @@ class NoiceBackupArchive(
                 throw BackupValidationException("Checksum mismatch for $path")
             }
         }
-        val payload = BackupPayload(
-            entries = BackupJson.decodeEntries(files.getValue(ENTRIES_PATH)),
+    }
+
+    private fun decodePayload(files: Map<String, ByteArray>) = BackupPayload(
+            entries = EntryBackupJson.decode(files.getValue(ENTRIES_PATH)),
             derivedTexts = BackupJson.decodeDerivedTexts(files.getValue(DERIVED_TEXTS_PATH)),
             marks = BackupJson.decodeMarks(files.getValue(MARKS_PATH)),
             workspaces = BackupJson.decodeWorkspaces(files.getValue(WORKSPACES_PATH)),
@@ -121,17 +140,8 @@ class NoiceBackupArchive(
             noteChatMessages = files[NOTE_CHAT_MESSAGES_PATH]
                 ?.let(BackupJson::decodeNoteChatMessages)
                 .orEmpty(),
-        )
-        if (payload.counts() != manifest.counts) {
-            throw BackupValidationException("Manifest counts do not match backup contents")
-        }
-        validateDomain(payload)
-        return ValidatedBackup(
-            manifest = manifest,
-            payload = payload,
-            archiveBytes = files.values.sumOf { it.size.toLong() },
-        )
-    }
+            entryTags = files[ENTRY_TAGS_PATH]?.let(EntryTagBackupJson::decode).orEmpty(),
+    )
 
     fun validate(bytes: ByteArray): ValidatedBackup = validate(ByteArrayInputStream(bytes))
 
@@ -179,7 +189,18 @@ class NoiceBackupArchive(
         return files
     }
 
-    private fun validateDomain(payload: BackupPayload) {
+    private fun validateDomain(payload: BackupPayload, formatVersion: Int) {
+        val ids = collectDomainIds(payload)
+        validateEntries(payload.entries, formatVersion)
+        validateTags(payload, ids.entryIds)
+        validateDerivedTextsAndMarks(payload, ids.entryIds)
+        validateIdeaGraph(payload, ids.workspaceIds, ids.nodesById)
+        validateEmbeddingsAndWeights(payload, ids.entryIds, ids.workspaceIds, ids.nodesById)
+        validateCleanupActions(payload, ids.entryIds, ids.derivedIds, ids.actionIds)
+        validateChatMessages(payload, ids.entryIds, ids.chatMessageIds)
+    }
+
+    private fun collectDomainIds(payload: BackupPayload): DomainIds {
         val entryIds = uniqueIds("entry", payload.entries.map { it.id })
         val derivedIds = uniqueIds("derived text", payload.derivedTexts.map { it.id })
         val markIds = uniqueIds("mark", payload.marks.map { it.id })
@@ -191,96 +212,171 @@ class NoiceBackupArchive(
         val actionIds = uniqueIds("cleanup action", payload.cleanupActions.map { it.id })
         uniqueIds(
             "cleanup snapshot",
-            payload.cleanupSnapshots.map { "${it.actionId}${DerivedTextPersistencePolicy.SOURCE_SEPARATOR}${it.entryId}" },
+            payload.cleanupSnapshots.map {
+                it.actionId + DerivedTextPersistencePolicy.SOURCE_SEPARATOR + it.entryId
+            },
         )
         val chatMessageIds = uniqueIds("note chat message", payload.noteChatMessages.map { it.id })
+        uniqueIds("entry tag", payload.entryTags.map { it.entryId + "\u001f" + it.normalizedName })
         if (derivedIds.any(String::isBlank) || markIds.any(String::isBlank)) {
             throw BackupValidationException("Backup contains a blank identifier")
         }
-        payload.entries.forEach {
+        return DomainIds(entryIds, derivedIds, workspaceIds, nodesById, actionIds, chatMessageIds)
+    }
+
+    private fun validateEntries(entries: List<de.noice.app.data.EntryEntity>, formatVersion: Int) {
+        entries.forEach {
             requireValidId(it.id, "entry")
-            if (it.audioPath.isNotEmpty()) {
-                throw BackupValidationException("Audio paths must not be present in portable backups")
-            }
-            if (it.durationMs < 0 || it.createdAt < 0 || it.updatedAt < 0 ||
-                it.archivedAt?.let { timestamp -> timestamp < 0 } == true
+            validateBackup(it.audioPath.isEmpty(), "Audio paths must not be present in portable backups")
+            validateBackup(hasValidEntryTiming(it), "Entry ${it.id} has invalid timestamps or duration")
+            validateBackup(
+                formatVersion < BACKUP_FORMAT_V4 || !hasInvalidTaskMetadata(it),
+                "Entry ${it.id} has invalid v4 task metadata",
+            )
+        }
+    }
+
+    private fun hasInvalidTaskMetadata(entry: de.noice.app.data.EntryEntity): Boolean =
+        entry.pinnedAt?.let { it < 0 } == true || entry.taskPriority !in 0..MAX_TASK_PRIORITY ||
+            (entry.dueDate != null && (entry.kind != de.noice.app.data.EntryKind.TASK ||
+                runCatching { LocalDate.parse(entry.dueDate) }.isFailure))
+
+    private fun validateTags(payload: BackupPayload, entryIds: Set<String>) {
+        payload.entryTags.forEach { tag ->
+            requireReference(tag.entryId, entryIds, "entry tag ${tag.normalizedName}", "entry")
+            if (tag.normalizedName.isBlank() || tag.normalizedName.length > MAX_TAG_LENGTH ||
+                tag.normalizedName != tag.normalizedName.trim().lowercase(Locale.ROOT)
             ) {
-                throw BackupValidationException("Entry ${it.id} has invalid timestamps or duration")
+                throw BackupValidationException("Entry tag must be 1..64 characters")
             }
         }
+    }
+
+    private fun validateDerivedTextsAndMarks(payload: BackupPayload, entryIds: Set<String>) {
         payload.derivedTexts.forEach {
             requireReference(it.entryId, entryIds, "derived text ${it.id}", "entry")
         }
         payload.marks.forEach {
             requireReference(it.entryId, entryIds, "mark ${it.id}", "entry")
-            val unresolved = it.status in setOf("ORPHANED", "AMBIGUOUS") &&
-                it.startOffset == -1 && it.endOffset == -1
+            val unresolved = isUnresolvedMark(it)
             if (!unresolved && (it.startOffset < 0 || it.endOffset < it.startOffset)) {
                 throw BackupValidationException("Mark ${it.id} has invalid offsets")
             }
         }
+    }
+
+    private fun isUnresolvedMark(mark: de.noice.app.data.EntryMarkEntity): Boolean =
+        mark.status in setOf("ORPHANED", "AMBIGUOUS") &&
+            mark.startOffset == UNRESOLVED_MARK_OFFSET && mark.endOffset == UNRESOLVED_MARK_OFFSET
+
+    private fun validateIdeaGraph(
+        payload: BackupPayload,
+        workspaceIds: Set<String>,
+        nodesById: Map<String, de.noice.app.data.IdeaNodeEntity>,
+    ) {
         payload.nodes.forEach {
             requireReference(it.workspaceId, workspaceIds, "node ${it.id}", "workspace")
         }
         payload.edges.forEach { edge ->
             requireReference(edge.workspaceId, workspaceIds, "edge ${edge.id}", "workspace")
             val from = nodesById[edge.fromNodeId]
-                ?: throw BackupValidationException("Edge ${edge.id} references an unknown source node")
             val to = nodesById[edge.toNodeId]
-                ?: throw BackupValidationException("Edge ${edge.id} references an unknown target node")
-            if (from.workspaceId != edge.workspaceId || to.workspaceId != edge.workspaceId) {
-                throw BackupValidationException("Edge ${edge.id} crosses workspace boundaries")
-            }
+            validateBackup(from != null, "Edge ${edge.id} references an unknown source node")
+            validateBackup(to != null, "Edge ${edge.id} references an unknown target node")
+            validateBackup(
+                requireNotNull(from).workspaceId == edge.workspaceId &&
+                    requireNotNull(to).workspaceId == edge.workspaceId,
+                "Edge ${edge.id} crosses workspace boundaries",
+            )
         }
+    }
+
+    private fun validateEmbeddingsAndWeights(
+        payload: BackupPayload,
+        entryIds: Set<String>,
+        workspaceIds: Set<String>,
+        nodesById: Map<String, de.noice.app.data.IdeaNodeEntity>,
+    ) {
         payload.embeddings.forEach {
             requireReference(it.entryId, entryIds, "embedding ${it.entryId}", "entry")
-            if (it.dimension <= 0 || it.vector.isEmpty()) {
-                throw BackupValidationException("Embedding ${it.entryId} is empty or invalid")
-            }
+            validateBackup(it.dimension > 0 && it.vector.isNotEmpty(), "Embedding ${it.entryId} is empty or invalid")
         }
         payload.criterionWeights.forEach {
             requireReference(it.workspaceId, workspaceIds, "criterion weight ${it.id}", "workspace")
             val node = nodesById[it.criterionNodeId]
-                ?: throw BackupValidationException("Criterion weight ${it.id} references an unknown node")
-            if (node.workspaceId != it.workspaceId || node.type != "CRITERION") {
-                throw BackupValidationException("Criterion weight ${it.id} does not reference a criterion in its workspace")
-            }
-            if (it.weight !in 0..100 || it.updatedAt < 0) {
-                throw BackupValidationException("Criterion weight ${it.id} is out of range")
-            }
+            validateBackup(node != null, "Criterion weight ${it.id} references an unknown node")
+            validateBackup(
+                requireNotNull(node).workspaceId == it.workspaceId &&
+                    requireNotNull(node).type == "CRITERION",
+                "Criterion weight ${it.id} does not reference a criterion in its workspace",
+            )
+            validateBackup(
+                it.weight in MIN_WEIGHT..MAX_WEIGHT && it.updatedAt >= 0,
+                "Criterion weight ${it.id} is out of range",
+            )
         }
+    }
+
+    private fun validateCleanupActions(
+        payload: BackupPayload,
+        entryIds: Set<String>,
+        derivedIds: Set<String>,
+        actionIds: Set<String>,
+    ) {
         payload.cleanupActions.forEach {
             requireReference(it.essenceId, derivedIds, "cleanup action ${it.id}", "derived text")
-            if (payload.derivedTexts.first { derived -> derived.id == it.essenceId }.kind != "ESSENCE") {
-                throw BackupValidationException("Cleanup action ${it.id} does not reference an ESSENCE")
-            }
-            if (it.actionType !in setOf("KEEP", "MERGE", "ARCHIVE") ||
-                it.status !in setOf("ACTIVE", "UNDONE") || it.createdAt < 0
-            ) {
-                throw BackupValidationException("Cleanup action ${it.id} is invalid")
-            }
+            validateBackup(
+                payload.derivedTexts.first { derived -> derived.id == it.essenceId }.kind == "ESSENCE",
+                "Cleanup action ${it.id} does not reference an ESSENCE",
+            )
+            validateBackup(isValidCleanupAction(it), "Cleanup action ${it.id} is invalid")
         }
         payload.cleanupSnapshots.forEach {
             requireReference(it.actionId, actionIds, "cleanup snapshot", "cleanup action")
             requireReference(it.entryId, entryIds, "cleanup snapshot", "entry")
-            if (it.audioPath.isNotEmpty() || it.durationMs < 0 || it.createdAt < 0 || it.updatedAt < 0) {
-                throw BackupValidationException("Cleanup snapshot ${it.actionId}/${it.entryId} is invalid")
-            }
+            validateBackup(isValidCleanupSnapshot(it), "Cleanup snapshot ${it.actionId}/${it.entryId} is invalid")
         }
+    }
+
+    private fun validateChatMessages(
+        payload: BackupPayload,
+        entryIds: Set<String>,
+        chatMessageIds: Set<String>,
+    ) {
         payload.noteChatMessages.forEach {
             requireReference(it.entryId, entryIds, "note chat message ${it.id}", "entry")
-            if (it.id !in chatMessageIds ||
-                it.role !in setOf("user", "assistant") ||
-                it.backend !in setOf("LOCAL", "CLOUD") ||
-                it.content.isBlank() ||
-                it.content.length > de.noice.app.Limits.MAX_CHAT_ANSWER_CHARS ||
-                it.provider.isBlank() ||
-                it.model.isBlank() ||
-                it.createdAt < 0
-            ) {
+            val hasValidIdentity = it.id in chatMessageIds &&
+                it.role in setOf("user", "assistant") &&
+                it.backend in setOf("LOCAL", "CLOUD")
+            val hasValidContent = it.content.isNotBlank() &&
+                it.content.length <= de.noice.app.Limits.MAX_CHAT_ANSWER_CHARS
+            val hasValidMetadata = it.provider.isNotBlank() &&
+                it.model.isNotBlank() && it.createdAt >= 0
+            if (!hasValidIdentity || !hasValidContent || !hasValidMetadata) {
                 throw BackupValidationException("Note chat message ${it.id} is invalid")
             }
         }
+    }
+
+    private data class DomainIds(
+        val entryIds: Set<String>,
+        val derivedIds: Set<String>,
+        val workspaceIds: Set<String>,
+        val nodesById: Map<String, de.noice.app.data.IdeaNodeEntity>,
+        val actionIds: Set<String>,
+        val chatMessageIds: Set<String>,
+    )
+
+    private fun isValidCleanupAction(action: de.noice.app.data.CleanupActionEntity): Boolean =
+        action.actionType in setOf("KEEP", "MERGE", "ARCHIVE") &&
+            action.status in setOf("ACTIVE", "UNDONE") && action.createdAt >= 0
+
+    private fun isValidCleanupSnapshot(snapshot: de.noice.app.data.CleanupSourceSnapshotEntity): Boolean =
+        snapshot.audioPath.isEmpty() && snapshot.durationMs >= 0 &&
+            snapshot.createdAt >= 0 && snapshot.updatedAt >= 0
+
+    private fun validateBackup(condition: Boolean, message: String) {
+        if (!condition) throw BackupValidationException(message)
     }
 
     private fun uniqueIds(label: String, ids: List<String>): Set<String> {
@@ -325,6 +421,13 @@ class NoiceBackupArchive(
     }
 
     companion object {
+        private const val UNRESOLVED_MARK_OFFSET = -1
+        private const val BACKUP_FORMAT_V3 = 3
+        private const val BACKUP_FORMAT_V4 = 4
+        private const val MAX_TASK_PRIORITY = 2
+        private const val MAX_TAG_LENGTH = 64
+        private const val MIN_WEIGHT = 0
+        private const val MAX_WEIGHT = 100
         const val MANIFEST_PATH = "manifest.json"
         const val ENTRIES_PATH = "data/entries.json"
         const val DERIVED_TEXTS_PATH = "data/derived-texts.json"
@@ -337,6 +440,7 @@ class NoiceBackupArchive(
         const val CLEANUP_ACTIONS_PATH = "data/cleanup-actions.json"
         const val CLEANUP_SNAPSHOTS_PATH = "data/cleanup-snapshots.json"
         const val NOTE_CHAT_MESSAGES_PATH = "data/note-chat-messages.json"
+        const val ENTRY_TAGS_PATH = "data/entry-tags.json"
 
         private val DATA_PATHS = setOf(
             ENTRIES_PATH,
@@ -350,9 +454,11 @@ class NoiceBackupArchive(
             CLEANUP_ACTIONS_PATH,
             CLEANUP_SNAPSHOTS_PATH,
             NOTE_CHAT_MESSAGES_PATH,
+            ENTRY_TAGS_PATH,
         )
-        private val V2_DATA_PATHS = DATA_PATHS - NOTE_CHAT_MESSAGES_PATH
-        private val V1_DATA_PATHS = DATA_PATHS - setOf(
+        private val V3_DATA_PATHS = DATA_PATHS - ENTRY_TAGS_PATH
+        private val V2_DATA_PATHS = V3_DATA_PATHS - NOTE_CHAT_MESSAGES_PATH
+        private val V1_DATA_PATHS = V2_DATA_PATHS - setOf(
             CRITERION_WEIGHTS_PATH,
             CLEANUP_ACTIONS_PATH,
             CLEANUP_SNAPSHOTS_PATH,
@@ -363,6 +469,9 @@ class NoiceBackupArchive(
         internal fun sha256(content: ByteArray): String =
             MessageDigest.getInstance("SHA-256")
                 .digest(content)
-                .joinToString("") { "%02x".format(it) }
+                .joinToString("") { "%02x".format(Locale.ROOT, it) }
     }
 }
+    private fun hasValidEntryTiming(entry: de.noice.app.data.EntryEntity): Boolean =
+        entry.durationMs >= 0 && entry.createdAt >= 0 && entry.updatedAt >= 0 &&
+            (entry.archivedAt == null || entry.archivedAt >= 0)

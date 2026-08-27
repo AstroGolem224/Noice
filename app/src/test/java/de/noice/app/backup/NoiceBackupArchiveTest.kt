@@ -106,6 +106,7 @@ class NoiceBackupArchiveTest {
         entries.remove(NoiceBackupArchive.CLEANUP_ACTIONS_PATH)
         entries.remove(NoiceBackupArchive.CLEANUP_SNAPSHOTS_PATH)
         entries.remove(NoiceBackupArchive.NOTE_CHAT_MESSAGES_PATH)
+        entries.remove(NoiceBackupArchive.ENTRY_TAGS_PATH)
         val data = entries.filterKeys { it != NoiceBackupArchive.MANIFEST_PATH }
         entries[NoiceBackupArchive.MANIFEST_PATH] = BackupJson.encodeManifest(
             BackupManifest(
@@ -120,6 +121,7 @@ class NoiceBackupArchiveTest {
                     cleanupActions = emptyList(),
                     cleanupSnapshots = emptyList(),
                     noteChatMessages = emptyList(),
+                    entryTags = emptyList(),
                 ).counts(),
             ),
         )
@@ -178,6 +180,7 @@ class NoiceBackupArchiveTest {
                 "transaction:start",
                 "clear",
                 "entries",
+                "entryTags",
                 "workspaces",
                 "derivedTexts",
                 "marks",
@@ -417,6 +420,9 @@ class NoiceBackupArchiveTest {
         override suspend fun upsertNoteChatMessages(
             values: List<NoteChatMessageEntity>,
         ) = record("noteChatMessages")
+        override suspend fun upsertEntryTags(
+            values: List<de.noice.app.data.EntryTagEntity>,
+        ) = record("entryTags")
 
         private fun record(name: String) {
             calls += name

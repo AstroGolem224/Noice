@@ -29,7 +29,6 @@ class EntryRepository(
 ) {
     private val entryDao = database.entryDao()
     private val featureDao = database.featureDao()
-    private val revisionDao = database.entryRevisionDao()
 
     fun observeAll() = entryDao.observeAll()
 
@@ -38,6 +37,27 @@ class EntryRepository(
     suspend fun getById(id: String): EntryEntity? = entryDao.getById(id)
 
     suspend fun insert(entry: EntryEntity) = entryDao.insert(entry)
+
+    /** Creates a local text note without entering the audio capture flow. */
+    suspend fun createTextNote(title: String, text: String, language: SpeechLanguage) {
+        val transcript = text.trim()
+        require(transcript.isNotBlank()) { "A text note needs content." }
+        val now = clock.nowMillis()
+        entryDao.insert(
+            EntryEntity(
+                title = title.ifBlank { de.noice.app.text.TitleSuggester.suggest(transcript, language) },
+                transcript = transcript,
+                rawTranscript = transcript,
+                processingModel = "Manual",
+                kind = EntryKind.NOTE,
+                language = language,
+                audioPath = "",
+                durationMs = 0L,
+                createdAt = now,
+                updatedAt = now,
+            ),
+        )
+    }
 
     suspend fun setKind(entry: EntryEntity, kind: EntryKind) {
         entryDao.update(entry.copy(kind = kind, updatedAt = clock.nowMillis()))
@@ -59,38 +79,6 @@ class EntryRepository(
      * abbilden; Sync-Schreibzugriffe replizieren ohnehin denselben
      * Bestand und würden den Ringpuffer mit Fremdständen fluten.
      */
-    suspend fun updateEntry(entry: EntryEntity, title: String, transcript: String) {
-        val normalizedTranscript = transcript.trim()
-        val nextTitle = title.ifBlank {
-            de.noice.app.text.TitleSuggester.suggest(normalizedTranscript, entry.language)
-        }
-        database.withTransaction {
-            if (nextTitle != entry.title || normalizedTranscript != entry.transcript) {
-                revisionDao.insert(
-                    EntryRevisionEntity(
-                        entryId = entry.id,
-                        title = entry.title,
-                        transcript = entry.transcript,
-                        editedAt = clock.nowMillis(),
-                    ),
-                )
-                revisionDao.pruneToNewest(entry.id, Limits.MAX_REVISIONS_PER_ENTRY)
-            }
-            reanchorMarks(entry.id, normalizedTranscript)
-            entryDao.update(
-                entry.copy(
-                    title = nextTitle,
-                    transcript = normalizedTranscript,
-                    updatedAt = clock.nowMillis(),
-                ),
-            )
-        }
-    }
-
-    /** Bearbeitungs-Historie eines Eintrags, neueste Revision zuerst (P33). */
-    suspend fun revisionsFor(entryId: String): List<EntryRevisionEntity> =
-        revisionDao.revisionsFor(entryId)
-
     /**
      * Schreibzugriff des Desktop-SyncProviders. Liefert "updated",
      * "stale" oder "missing". Marks und Entry werden transaktional
@@ -146,4 +134,5 @@ class EntryRepository(
             )
         }
     }
+
 }

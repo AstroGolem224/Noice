@@ -3,6 +3,7 @@ package de.noice.app.ui.home
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Note
 import androidx.compose.material.icons.filled.Search
@@ -14,4 +15,5 @@ internal enum class HomeSection(@StringRes val labelRes: Int, val icon: ImageVec
     COLLECTION(R.string.nav_collection, Icons.Default.Note),
     DREAMS(R.string.nav_dreams, Icons.Default.Bedtime),
     SEARCH(R.string.nav_search, Icons.Default.Search),
+    ARCHIVE(R.string.entry_archived_badge, Icons.Default.Archive),
 }

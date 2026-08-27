@@ -56,6 +56,7 @@ import de.noice.app.data.DerivedTextEntity
 import de.noice.app.data.EntryEntity
 import de.noice.app.data.EntryMarkEntity
 import de.noice.app.data.EntryRevisionEntity
+import de.noice.app.data.EntryKind
 import de.noice.app.data.WorkspaceEntity
 import de.noice.app.tts.TtsErrorReason
 import de.noice.app.tts.TtsState
@@ -70,10 +71,11 @@ internal fun EditEntryDialog(
     workspaces: List<WorkspaceEntity>,
     revisions: List<EntryRevisionEntity>,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
+    onSave: (String, String, Int, String?) -> Unit,
     onMark: (String, Int, Int) -> Unit,
     onDeleteMark: (EntryMarkEntity) -> Unit,
     onLoadRevisions: () -> Unit,
+    onRestoreRevision: (String) -> Unit,
     aiBusy: Boolean,
     onSummarize: () -> Unit,
     onSuggestions: () -> Unit,
@@ -89,14 +91,7 @@ internal fun EditEntryDialog(
     onUndoCleanup: (DerivedTextEntity) -> Unit,
 ) {
     val context = LocalContext.current
-    val navigationMode = remember(context) {
-        val resourceId = context.resources.getIdentifier(
-            "config_navBarInteractionMode",
-            "integer",
-            "android",
-        )
-        if (resourceId == 0) 0 else context.resources.getInteger(resourceId)
-    }
+    val navigationMode = remember(context) { navigationMode(context) }
     val reportedNavigationInset = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
@@ -108,6 +103,8 @@ internal fun EditEntryDialog(
     )
     var title by remember(entry.id) { mutableStateOf(entry.title) }
     var transcript by remember(entry.id) { mutableStateOf(TextFieldValue(entry.transcript)) }
+    var taskPriority by remember(entry.id) { mutableStateOf(entry.taskPriority.toString()) }
+    var dueDate by remember(entry.id) { mutableStateOf(entry.dueDate.orEmpty()) }
     var pendingCleanup by remember(entry.id) {
         mutableStateOf<Pair<DerivedTextEntity, CleanupActionType>?>(null)
     }
@@ -190,6 +187,7 @@ internal fun EditEntryDialog(
                     label = { Text(stringResource(R.string.field_title)) },
                     singleLine = true,
                 )
+                TaskMetadataFields(entry.kind, taskPriority, { taskPriority = it }, dueDate, { dueDate = it })
                 OutlinedTextField(
                     value = transcript,
                     onValueChange = { transcript = it },
@@ -296,7 +294,12 @@ internal fun EditEntryDialog(
                                 Text(stringResource(R.string.action_cancel))
                             }
                             Button(
-                                onClick = { onSave(title, transcript.text) },
+                                onClick = {
+                                    val priority = taskPriority.toIntOrNull()?.coerceIn(0, 2) ?: 0
+                                    val parsedDueDate = dueDate.takeIf(String::isNotBlank)
+                                        ?.takeIf { runCatching { java.time.LocalDate.parse(it) }.isSuccess }
+                                    onSave(title, transcript.text, priority, parsedDueDate)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(56.dp),
@@ -315,6 +318,7 @@ internal fun EditEntryDialog(
             currentTranscript = transcript.text,
             revisions = revisions,
             onDismiss = { showHistory = false },
+            onRestore = onRestoreRevision,
         )
     }
     pendingCleanup?.let { (artifact, action) ->
@@ -345,6 +349,41 @@ internal fun EditEntryDialog(
             },
         )
     }
+}
+
+@Composable
+private fun TaskMetadataFields(
+    kind: EntryKind,
+    priority: String,
+    onPriorityChange: (String) -> Unit,
+    dueDate: String,
+    onDueDateChange: (String) -> Unit,
+) {
+    if (kind != EntryKind.TASK) return
+    OutlinedTextField(
+        value = priority,
+        onValueChange = { onPriorityChange(it.filter(Char::isDigit).take(1)) },
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Priorität (0 normal, 1 hoch, 2 dringend)") },
+        singleLine = true,
+    )
+    OutlinedTextField(
+        value = dueDate,
+        onValueChange = onDueDateChange,
+        modifier = Modifier.fillMaxWidth(),
+        label = { Text("Fällig am (JJJJ-MM-TT, keine Erinnerung)") },
+        singleLine = true,
+        isError = dueDate.isNotBlank() && runCatching { java.time.LocalDate.parse(dueDate) }.isFailure,
+    )
+}
+
+private fun navigationMode(context: android.content.Context): Int {
+    val resourceId = context.resources.getIdentifier(
+        "config_navBarInteractionMode",
+        "integer",
+        "android",
+    )
+    return if (resourceId == 0) 0 else context.resources.getInteger(resourceId)
 }
 
 /**

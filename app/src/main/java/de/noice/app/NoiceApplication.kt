@@ -21,7 +21,7 @@ class NoiceApplication : Application() {
         File(filesDir, "audio").deleteRecursively()
         registerContainerShutdown()
         applicationScope.launch {
-            database.entryDao().clearLegacyAudioPaths()
+            database.maintenanceDao().clearLegacyAudioPaths()
             cleanVisibleSourceReferencesOnce()
         }
     }

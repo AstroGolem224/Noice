@@ -21,6 +21,9 @@ interface EntryDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entries: List<EntryEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertAll(entries: List<EntryEntity>)
+
     @Update
     suspend fun update(entry: EntryEntity)
 
@@ -36,8 +39,5 @@ interface EntryDao {
 
     @Query("DELETE FROM entries")
     suspend fun deleteAll()
-
-    @Query("UPDATE entries SET audioPath = '' WHERE audioPath != ''")
-    suspend fun clearLegacyAudioPaths()
 
 }

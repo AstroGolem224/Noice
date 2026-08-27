@@ -11,12 +11,16 @@ import de.noice.app.data.IdeaNodeEntity
 import de.noice.app.data.NoiceDatabase
 import de.noice.app.data.WorkspaceEntity
 import de.noice.app.data.NoteChatMessageEntity
+import de.noice.app.data.EntryTagEntity
+import de.noice.app.data.EntryRevisionEntity
+import de.noice.app.Limits
 
 class RoomBackupStore(
     private val database: NoiceDatabase,
 ) : BackupSnapshotSource, BackupRestoreStore, BackupMutationScope {
     private val entries = database.entryDao()
     private val features = database.featureDao()
+    private val revisions = database.entryRevisionDao()
 
     override suspend fun snapshot(): BackupPayload = database.withTransaction {
         // Bewusst NICHT enthalten: entry_revisions (Bearbeitungs-Historie,
@@ -36,6 +40,7 @@ class RoomBackupStore(
             cleanupActions = features.allCleanupActions(),
             cleanupSnapshots = features.allCleanupSnapshots().map { it.copy(audioPath = "") },
             noteChatMessages = features.allNoteChatMessages(),
+            entryTags = features.allEntryTags(),
         )
     }
 
@@ -57,6 +62,7 @@ class RoomBackupStore(
             cleanupActionIds = features.allCleanupActionIds().toMutableSet(),
             cleanupSnapshotIds = features.allCleanupSnapshotIds().toMutableSet(),
             noteChatMessageIds = features.allNoteChatMessageIds().toMutableSet(),
+            entryTagIds = features.allEntryTagIds().toMutableSet(),
         )
     }
 
@@ -69,6 +75,7 @@ class RoomBackupStore(
         features.deleteAllCriterionWeights()
         features.deleteAllNoteChatMessages()
         features.deleteAllEmbeddings()
+        features.deleteAllEntryTags()
         features.deleteAllEdges()
         features.deleteAllNodes()
         features.deleteAllMarks()
@@ -80,6 +87,43 @@ class RoomBackupStore(
     override suspend fun upsertEntries(values: List<EntryEntity>) = entries.upsertAll(
         values.map { it.copy(audioPath = "") },
     )
+
+    /**
+     * MERGE must never use REPLACE for a colliding entry: REPLACE deletes the
+     * parent row and cascades local revisions. Existing rows are updated in
+     * place after a bounded revision snapshot; only verified-new IDs insert.
+     */
+    override suspend fun mergeEntries(values: List<EntryEntity>, tags: List<EntryTagEntity>) {
+        val tagsByEntry = tags.groupBy { it.entryId }
+        val newEntries = mutableListOf<EntryEntity>()
+        values.forEach { incoming ->
+            val current = entries.getById(incoming.id)
+            if (current == null) {
+                newEntries += incoming.copy(audioPath = "")
+            } else {
+                if (current.title != incoming.title || current.transcript != incoming.transcript) {
+                    revisions.insert(
+                        EntryRevisionEntity(
+                            entryId = current.id,
+                            title = current.title,
+                            transcript = current.transcript,
+                            editedAt = System.currentTimeMillis(),
+                        ),
+                    )
+                    revisions.pruneToNewest(current.id, Limits.MAX_REVISIONS_PER_ENTRY)
+                }
+                entries.update(incoming.copy(audioPath = ""))
+            }
+        }
+        if (newEntries.isNotEmpty()) entries.insertAll(newEntries)
+        // A backup is authoritative for the tag-set of every entry it carries.
+        values.forEach { entry ->
+            features.deleteTagsForEntry(entry.id)
+            tagsByEntry[entry.id]?.let { entryTags ->
+                if (entryTags.isNotEmpty()) features.insertTags(entryTags)
+            }
+        }
+    }
 
     override suspend fun upsertDerivedTexts(values: List<DerivedTextEntity>) =
         features.upsertDerivedTexts(
@@ -114,4 +158,7 @@ class RoomBackupStore(
 
     override suspend fun upsertNoteChatMessages(values: List<NoteChatMessageEntity>) =
         features.upsertNoteChatMessages(values)
+
+    override suspend fun upsertEntryTags(values: List<de.noice.app.data.EntryTagEntity>) =
+        features.upsertEntryTags(values)
 }

@@ -11,8 +11,9 @@ import de.noice.app.data.CriterionWeightEntity
 import de.noice.app.data.CleanupActionEntity
 import de.noice.app.data.CleanupSourceSnapshotEntity
 import de.noice.app.data.NoteChatMessageEntity
+import de.noice.app.data.EntryTagEntity
 
-const val NOICE_BACKUP_FORMAT_VERSION = 3
+const val NOICE_BACKUP_FORMAT_VERSION = 4
 
 data class BackupPayload(
     val entries: List<EntryEntity> = emptyList(),
@@ -26,6 +27,7 @@ data class BackupPayload(
     val cleanupActions: List<CleanupActionEntity> = emptyList(),
     val cleanupSnapshots: List<CleanupSourceSnapshotEntity> = emptyList(),
     val noteChatMessages: List<NoteChatMessageEntity> = emptyList(),
+    val entryTags: List<EntryTagEntity> = emptyList(),
 )
 
 data class BackupFileRecord(
@@ -54,10 +56,11 @@ data class BackupCounts(
     val cleanupActions: Int,
     val cleanupSnapshots: Int,
     val noteChatMessages: Int = 0,
+    val entryTags: Int = 0,
 ) {
     val totalRecords: Int
         get() = entries + derivedTexts + marks + workspaces + nodes + edges + embeddings +
-            criterionWeights + cleanupActions + cleanupSnapshots + noteChatMessages
+            criterionWeights + cleanupActions + cleanupSnapshots + noteChatMessages + entryTags
 }
 
 data class BackupIdSet(
@@ -72,6 +75,7 @@ data class BackupIdSet(
     val cleanupActionIds: Set<String> = emptySet(),
     val cleanupSnapshotIds: Set<String> = emptySet(),
     val noteChatMessageIds: Set<String> = emptySet(),
+    val entryTagIds: Set<String> = emptySet(),
 )
 
 enum class RestoreMode {
@@ -91,10 +95,11 @@ data class RestoreConflicts(
     val cleanupActions: Int,
     val cleanupSnapshots: Int,
     val noteChatMessages: Int = 0,
+    val entryTags: Int = 0,
 ) {
     val total: Int
         get() = entries + derivedTexts + marks + workspaces + nodes + edges + embeddings +
-            criterionWeights + cleanupActions + cleanupSnapshots + noteChatMessages
+            criterionWeights + cleanupActions + cleanupSnapshots + noteChatMessages + entryTags
 }
 
 data class RestorePreview(
@@ -140,9 +145,16 @@ interface BackupRestoreStore {
 }
 
 interface BackupMutationScope {
+    /** Read in the same transaction as restore, so preview and write share one state. */
+    suspend fun existingIds(): BackupIdSet = BackupIdSet()
+
     suspend fun clearAll()
 
     suspend fun upsertEntries(values: List<EntryEntity>)
+    suspend fun mergeEntries(values: List<EntryEntity>, tags: List<EntryTagEntity>) {
+        upsertEntries(values)
+        upsertEntryTags(tags)
+    }
     suspend fun upsertDerivedTexts(values: List<DerivedTextEntity>)
     suspend fun upsertMarks(values: List<EntryMarkEntity>)
     suspend fun upsertWorkspaces(values: List<WorkspaceEntity>)
@@ -153,6 +165,7 @@ interface BackupMutationScope {
     suspend fun upsertCleanupActions(values: List<CleanupActionEntity>)
     suspend fun upsertCleanupSnapshots(values: List<CleanupSourceSnapshotEntity>)
     suspend fun upsertNoteChatMessages(values: List<NoteChatMessageEntity>)
+    suspend fun upsertEntryTags(values: List<EntryTagEntity>)
 }
 
 internal fun BackupPayload.counts() = BackupCounts(
@@ -167,4 +180,5 @@ internal fun BackupPayload.counts() = BackupCounts(
     cleanupActions = cleanupActions.size,
     cleanupSnapshots = cleanupSnapshots.size,
     noteChatMessages = noteChatMessages.size,
+    entryTags = entryTags.size,
 )

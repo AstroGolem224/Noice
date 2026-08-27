@@ -13,6 +13,7 @@ import de.noice.app.data.EntryEntity
 import de.noice.app.data.EntryKind
 import de.noice.app.data.EntryMarkEntity
 import de.noice.app.data.EntryRevisionEntity
+import de.noice.app.data.SpeechLanguage
 import de.noice.app.text.TextMarkAnchors
 import de.noice.app.text.TitleSuggester
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,6 +36,8 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
     private val dao = app.database.entryDao()
     private val featureDao = app.database.featureDao()
     private val entryRepository = app.container.entryRepository
+    private val entryFeatures = app.container.entryFeatures
+    private val entryEditing = app.container.entryEditing
     private val semanticSearch = app.container.semanticSearch
     private val cleanupActions = app.container.cleanupActions
     private val aiState = app.container.aiStateHolder
@@ -43,6 +47,24 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
             viewModelScope,
             SharingStarted.WhileSubscribed(Limits.STATE_FLOW_STOP_TIMEOUT_MS),
             emptyList(),
+        )
+    /** Sources of an active cleanup action can only be restored through Undo. */
+    val cleanupLockedEntryIds: StateFlow<Set<String>> = dao.observeAll()
+        .map {
+            buildSet {
+                featureDao.allCleanupActions()
+                    .filter { action -> action.status == "ACTIVE" }
+                    .forEach { action ->
+                        featureDao.cleanupSnapshots(action.id).forEach { snapshot ->
+                            add(snapshot.entryId)
+                        }
+                    }
+            }
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(Limits.STATE_FLOW_STOP_TIMEOUT_MS),
+            emptySet(),
         )
     val marks: StateFlow<List<EntryMarkEntity>> = featureDao.observeAllMarks()
         .stateIn(
@@ -76,11 +98,50 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch { entryRepository.toggleTaskState(entry) }
     }
 
+    fun togglePinned(entry: EntryEntity) {
+        viewModelScope.launch { entryFeatures.togglePinned(entry) }
+    }
+
+    fun setTags(entry: EntryEntity, labels: Collection<String>) {
+        viewModelScope.launch { entryFeatures.setTags(entry, labels) }
+    }
+
+    fun updateTaskMeta(entry: EntryEntity, priority: Int, dueDate: String?) {
+        viewModelScope.launch { entryFeatures.updateTaskMeta(entry, priority, dueDate) }
+    }
+
+    fun updateTaskEntry(entry: EntryEntity, title: String, transcript: String, priority: Int, dueDate: String?) {
+        viewModelScope.launch { entryEditing.updateTaskEntry(entry.id, title, transcript, priority, dueDate) }
+    }
+
     fun updateEntry(entry: EntryEntity, title: String, transcript: String) {
         viewModelScope.launch {
-            entryRepository.updateEntry(entry, title, transcript)
+            entryEditing.updateEntry(entry, title, transcript)
             dao.getById(entry.id)?.let { indexInBackground(listOf(it)) }
         }
+    }
+
+    fun createTextNote(title: String, text: String, language: SpeechLanguage) {
+        viewModelScope.launch {
+            entryRepository.createTextNote(title, text, language)
+        }
+    }
+
+    fun restoreRevision(entryId: String, revisionId: String) {
+        viewModelScope.launch {
+            if (entryEditing.restoreRevision(entryId, revisionId)) {
+                dao.getById(entryId)?.let { indexInBackground(listOf(it)) }
+                loadRevisions(entryId)
+            }
+        }
+    }
+
+    fun restoreArchived(entryId: String) {
+        viewModelScope.launch { entryFeatures.restoreArchived(entryId) }
+    }
+
+    fun archiveEntries(entryIds: Collection<String>) {
+        viewModelScope.launch { entryFeatures.archiveEntries(entryIds) }
     }
 
     /**
@@ -90,7 +151,7 @@ class EntryListViewModel(application: Application) : AndroidViewModel(applicatio
     fun loadRevisions(entryId: String) {
         _revisions.value = emptyList()
         viewModelScope.launch {
-            _revisions.value = entryRepository.revisionsFor(entryId)
+            _revisions.value = entryEditing.revisionsFor(entryId)
         }
     }
 

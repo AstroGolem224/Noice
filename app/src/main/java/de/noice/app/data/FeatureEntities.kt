@@ -6,6 +6,25 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.util.UUID
 
+/** A normalized, local label. Its composite key prevents duplicate tags per entry. */
+@Entity(
+    tableName = "entry_tags",
+    primaryKeys = ["entryId", "normalizedName"],
+    foreignKeys = [
+        ForeignKey(
+            entity = EntryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["entryId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("normalizedName")],
+)
+data class EntryTagEntity(
+    val entryId: String,
+    val normalizedName: String,
+)
+
 @Entity(
     tableName = "derived_texts",
     foreignKeys = [

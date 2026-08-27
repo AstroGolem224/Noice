@@ -56,9 +56,7 @@ class LocalGemmaEngine(context: Context) : Closeable {
         prompt: String,
         maxOutputTokens: Int = 256,
     ): String = generationMutex.withLock {
-        if (closed) throw AppErrorException(AppError.ValidationFailed(CLOSED_MESSAGE))
-        if (!isInstalled) throw AppErrorException(AppError.ModelMissing)
-        if (lowMemoryDetected) throw AppErrorException(AppError.LowMemory)
+        requireAvailable()
         withContext(engineDispatcher) {
             unloadJob?.cancel()
             unloadJob = null
@@ -116,6 +114,16 @@ class LocalGemmaEngine(context: Context) : Closeable {
                 if (succeeded) scheduleUnload()
             }
         }
+    }
+
+    private fun requireAvailable() {
+        val error = when {
+            closed -> AppError.ValidationFailed(CLOSED_MESSAGE)
+            !isInstalled -> AppError.ModelMissing
+            lowMemoryDetected -> AppError.LowMemory
+            else -> null
+        }
+        if (error != null) throw AppErrorException(error)
     }
 
     @Suppress("TooGenericExceptionCaught")

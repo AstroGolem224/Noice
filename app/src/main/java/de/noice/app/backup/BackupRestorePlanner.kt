@@ -27,10 +27,16 @@ class BackupRestorePlanner {
                 criterionWeights = payload.criterionWeights.count { it.id in existing.criterionWeightIds },
                 cleanupActions = payload.cleanupActions.count { it.id in existing.cleanupActionIds },
                 cleanupSnapshots = payload.cleanupSnapshots.count {
-                    "${it.actionId}${DerivedTextPersistencePolicy.SOURCE_SEPARATOR}${it.entryId}" in existing.cleanupSnapshotIds
+                    val snapshotId = it.actionId +
+                        DerivedTextPersistencePolicy.SOURCE_SEPARATOR + it.entryId
+                    snapshotId in existing.cleanupSnapshotIds
                 },
                 noteChatMessages = payload.noteChatMessages.count {
                     it.id in existing.noteChatMessageIds
+                },
+                entryTags = payload.entryTags.count {
+                    (it.entryId + DerivedTextPersistencePolicy.SOURCE_SEPARATOR + it.normalizedName) in
+                        existing.entryTagIds
                 },
             ),
             mode = mode,
@@ -42,13 +48,18 @@ class BackupRestorePlanner {
         store: BackupRestoreStore,
         mode: RestoreMode,
     ): RestoreResult {
-        val existing = store.existingIds()
-        val preview = preview(backup, existing, mode)
         val payload = backup.payload
-        store.inTransaction {
-            if (mode == RestoreMode.REPLACE) clearAll()
+        val preview = store.inTransaction {
+            val existing = existingIds()
+            val transactionPreview = preview(backup, existing, mode)
+            if (mode == RestoreMode.REPLACE) {
+                clearAll()
+                upsertEntries(payload.entries)
+                upsertEntryTags(payload.entryTags)
+            } else {
+                mergeEntries(payload.entries, payload.entryTags)
+            }
             // Parent rows are always inserted before their dependent rows.
-            upsertEntries(payload.entries)
             upsertWorkspaces(payload.workspaces)
             upsertDerivedTexts(payload.derivedTexts)
             upsertMarks(payload.marks)
@@ -59,6 +70,7 @@ class BackupRestorePlanner {
             upsertCleanupActions(payload.cleanupActions)
             upsertCleanupSnapshots(payload.cleanupSnapshots)
             upsertNoteChatMessages(payload.noteChatMessages)
+            transactionPreview
         }
         return RestoreResult(
             mode = mode,

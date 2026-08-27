@@ -54,9 +54,10 @@ internal class UtteranceTracker {
 
     private fun indexOfLocked(utteranceId: String?): Int? {
         val separator = utteranceId?.indexOf(':') ?: return null
-        if (separator < 0) return null
-        val idGeneration = utteranceId.substring(0, separator).toIntOrNull() ?: return null
-        val index = utteranceId.substring(separator + 1).toIntOrNull() ?: return null
-        return if (idGeneration == generation && index in 0 until count) index else null
+        return utteranceId.takeIf { separator >= 0 }?.let { value ->
+            val idGeneration = value.substring(0, separator).toIntOrNull()
+            val index = value.substring(separator + 1).toIntOrNull()
+            index?.takeIf { idGeneration == generation && it in 0 until count }
+        }
     }
 }

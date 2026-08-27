@@ -35,8 +35,9 @@ class EntryConverters {
         NoteChatMessageEntity::class,
         CaptureDraftEntity::class,
         EntryRevisionEntity::class,
+        EntryTagEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
 @TypeConverters(EntryConverters::class)
@@ -45,6 +46,7 @@ abstract class NoiceDatabase : RoomDatabase() {
     abstract fun featureDao(): FeatureDao
     abstract fun captureDraftDao(): CaptureDraftDao
     abstract fun entryRevisionDao(): EntryRevisionDao
+    abstract fun maintenanceDao(): MaintenanceDao
 
     companion object {
 
@@ -60,8 +62,10 @@ abstract class NoiceDatabase : RoomDatabase() {
         private const val T_NOTE_CHAT = "note_chat_messages"
         private const val T_ENTRY_REVISIONS = "entry_revisions"
         private const val DB_NAME = "noice.db"
-        private const val SCHEMA_VERSION = 7
+        private const val SCHEMA_VERSION = 8
         private const val PRE_MIGRATION_DUMPS_KEPT = 2
+        private const val MIGRATION_FROM_7 = 7
+        private const val MIGRATION_TO_8 = 8
 
         fun create(context: Context): NoiceDatabase {
             backupBeforeMigration(context)
@@ -73,6 +77,7 @@ abstract class NoiceDatabase : RoomDatabase() {
                     MIGRATION_4_5,
                     MIGRATION_5_6,
                     MIGRATION_6_7,
+                    MIGRATION_7_8,
                 )
                 .build()
         }
@@ -363,6 +368,29 @@ abstract class NoiceDatabase : RoomDatabase() {
                 db.execSQL(
                     "CREATE INDEX IF NOT EXISTS `index_entry_revisions_entryId` " +
                         "ON `$T_ENTRY_REVISIONS` (`entryId`)",
+                )
+            }
+        }
+
+        /** Meta-data only. No raw transcript is touched by this migration. */
+        val MIGRATION_7_8 = object : Migration(MIGRATION_FROM_7, MIGRATION_TO_8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE entries ADD COLUMN pinnedAt INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE entries ADD COLUMN taskPriority INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE entries ADD COLUMN dueDate TEXT DEFAULT NULL")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `entry_tags` (
+                        `entryId` TEXT NOT NULL,
+                        `normalizedName` TEXT NOT NULL,
+                        PRIMARY KEY(`entryId`, `normalizedName`),
+                        FOREIGN KEY(`entryId`) REFERENCES `entries`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_entry_tags_normalizedName` " +
+                        "ON `entry_tags` (`normalizedName`)",
                 )
             }
         }
