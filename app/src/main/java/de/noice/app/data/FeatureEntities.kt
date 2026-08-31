@@ -1,5 +1,6 @@
 package de.noice.app.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -247,4 +248,10 @@ data class CleanupSourceSnapshotEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val archivedAt: Long?,
+    @ColumnInfo(defaultValue = "NULL")
+    val pinnedAt: Long? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val taskPriority: Int? = null,
+    @ColumnInfo(defaultValue = "NULL")
+    val dueDate: String? = null,
 )

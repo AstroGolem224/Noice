@@ -37,7 +37,7 @@ class EntryConverters {
         EntryRevisionEntity::class,
         EntryTagEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = true,
 )
 @TypeConverters(EntryConverters::class)
@@ -62,10 +62,12 @@ abstract class NoiceDatabase : RoomDatabase() {
         private const val T_NOTE_CHAT = "note_chat_messages"
         private const val T_ENTRY_REVISIONS = "entry_revisions"
         private const val DB_NAME = "noice.db"
-        private const val SCHEMA_VERSION = 8
+        private const val SCHEMA_VERSION = 9
         private const val PRE_MIGRATION_DUMPS_KEPT = 2
         private const val MIGRATION_FROM_7 = 7
         private const val MIGRATION_TO_8 = 8
+        private const val MIGRATION_FROM_8 = 8
+        private const val MIGRATION_TO_9 = 9
 
         fun create(context: Context): NoiceDatabase {
             backupBeforeMigration(context)
@@ -78,6 +80,7 @@ abstract class NoiceDatabase : RoomDatabase() {
                     MIGRATION_5_6,
                     MIGRATION_6_7,
                     MIGRATION_7_8,
+                    MIGRATION_8_9,
                 )
                 .build()
         }
@@ -392,6 +395,14 @@ abstract class NoiceDatabase : RoomDatabase() {
                     "CREATE INDEX IF NOT EXISTS `index_entry_tags_normalizedName` " +
                         "ON `entry_tags` (`normalizedName`)",
                 )
+            }
+        }
+
+        val MIGRATION_8_9 = object : Migration(MIGRATION_FROM_8, MIGRATION_TO_9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cleanup_source_snapshots ADD COLUMN pinnedAt INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE cleanup_source_snapshots ADD COLUMN taskPriority INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE cleanup_source_snapshots ADD COLUMN dueDate TEXT DEFAULT NULL")
             }
         }
 

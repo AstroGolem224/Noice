@@ -252,6 +252,8 @@ internal object BackupJson {
             "taskState" to it.taskState.name, "language" to it.language.name,
             "durationMs" to it.durationMs, "createdAt" to it.createdAt,
             "updatedAt" to it.updatedAt, "archivedAt" to it.archivedAt,
+            "pinnedAt" to it.pinnedAt, "taskPriority" to it.taskPriority,
+            "dueDate" to it.dueDate,
         )
     }
 
@@ -264,6 +266,9 @@ internal object BackupJson {
             language = it.enum("language"), audioPath = "", durationMs = it.long("durationMs"),
             createdAt = it.long("createdAt"), updatedAt = it.long("updatedAt"),
             archivedAt = it.nullableLong("archivedAt"),
+            pinnedAt = it.nullableLong("pinnedAt"),
+            taskPriority = if (it.containsKey("taskPriority")) it.int("taskPriority") else null,
+            dueDate = it.nullableString("dueDate"),
         )
     }
 

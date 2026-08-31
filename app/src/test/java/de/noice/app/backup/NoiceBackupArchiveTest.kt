@@ -136,6 +136,63 @@ class NoiceBackupArchiveTest {
     }
 
     @Test
+    fun `v4 archive without cleanup snapshot metadata remains importable`() {
+        val entries = unzip(archive.writeToBytes(samplePayload(), "test", 42)).toMutableMap()
+        entries[NoiceBackupArchive.CLEANUP_SNAPSHOTS_PATH] = entries
+            .getValue(NoiceBackupArchive.CLEANUP_SNAPSHOTS_PATH)
+            .toString(Charsets.UTF_8)
+            .replace(",\"pinnedAt\":111", "")
+            .replace(",\"taskPriority\":2", "")
+            .replace(",\"dueDate\":\"2030-01-02\"", "")
+            .toByteArray()
+        val data = entries.filterKeys { it != NoiceBackupArchive.MANIFEST_PATH }
+        entries[NoiceBackupArchive.MANIFEST_PATH] = BackupJson.encodeManifest(
+            BackupManifest(
+                formatVersion = 4,
+                appVersion = "legacy-v4",
+                createdAt = 42,
+                files = data.map { (path, bytes) ->
+                    BackupFileRecord(path, bytes.size.toLong(), NoiceBackupArchive.sha256(bytes))
+                },
+                counts = samplePayload().counts(),
+            ),
+        )
+
+        val snapshot = archive.validate(zip(entries)).payload.cleanupSnapshots.single()
+
+        assertEquals(null, snapshot.pinnedAt)
+        assertEquals(null, snapshot.taskPriority)
+        assertEquals(null, snapshot.dueDate)
+    }
+
+    @Test
+    fun `cleanup snapshot with explicit null task priority is rejected`() {
+        val entries = unzip(archive.writeToBytes(samplePayload(), "test", 42)).toMutableMap()
+        val snapshotJson = entries.getValue(NoiceBackupArchive.CLEANUP_SNAPSHOTS_PATH)
+            .toString(Charsets.UTF_8)
+            .replace("\"taskPriority\":2", "\"taskPriority\":null")
+        assertTrue(snapshotJson.contains("\"pinnedAt\":111"))
+        assertTrue(snapshotJson.contains("\"dueDate\":\"2030-01-02\""))
+        entries[NoiceBackupArchive.CLEANUP_SNAPSHOTS_PATH] = snapshotJson.toByteArray()
+        val data = entries.filterKeys { it != NoiceBackupArchive.MANIFEST_PATH }
+        entries[NoiceBackupArchive.MANIFEST_PATH] = BackupJson.encodeManifest(
+            BackupManifest(
+                formatVersion = NOICE_BACKUP_FORMAT_VERSION,
+                appVersion = "test",
+                createdAt = 42,
+                files = data.map { (path, bytes) ->
+                    BackupFileRecord(path, bytes.size.toLong(), NoiceBackupArchive.sha256(bytes))
+                },
+                counts = samplePayload().counts(),
+            ),
+        )
+
+        assertThrows(BackupValidationException::class.java) {
+            archive.validate(zip(entries))
+        }
+    }
+
+    @Test
     fun `broken foreign key is rejected`() {
         val payload = samplePayload().copy(
             marks = samplePayload().marks.map { it.copy(entryId = "missing") },
@@ -162,7 +219,7 @@ class NoiceBackupArchiveTest {
         )
 
         assertEquals(1, preview.counts.entries)
-        assertEquals(mapOf("DREAM" to 1), preview.entryKinds)
+        assertEquals(mapOf("TASK" to 1), preview.entryKinds)
         assertEquals(2, preview.conflicts.total)
         assertEquals(RestoreMode.MERGE, preview.mode)
         assertTrue(preview.archiveBytes > 0)
@@ -221,13 +278,16 @@ class NoiceBackupArchiveTest {
             transcript = "Zeile eins\nLine two: äöü & 日本語",
             rawTranscript = "äh Zeile eins\nLine two",
             processingModel = "Parakeet",
-            kind = EntryKind.DREAM,
+            kind = EntryKind.TASK,
             taskState = TaskState.OPEN,
             language = SpeechLanguage.GERMAN,
             audioPath = "/private/audio/never-export.wav",
             durationMs = 12_345,
             createdAt = 100,
             updatedAt = 200,
+            pinnedAt = 111,
+            taskPriority = 2,
+            dueDate = "2030-01-02",
         )
         val workspace = WorkspaceEntity(
             id = "workspace-1",
@@ -333,6 +393,9 @@ class NoiceBackupArchiveTest {
                     createdAt = entry.createdAt,
                     updatedAt = entry.updatedAt,
                     archivedAt = entry.archivedAt,
+                    pinnedAt = entry.pinnedAt,
+                    taskPriority = entry.taskPriority,
+                    dueDate = entry.dueDate,
                 ),
             ),
             noteChatMessages = listOf(

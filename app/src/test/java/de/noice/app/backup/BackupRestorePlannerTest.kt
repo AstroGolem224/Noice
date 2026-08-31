@@ -151,6 +151,9 @@ class BackupRestorePlannerTest {
         createdAt = 1_000,
         updatedAt = 2_000,
         archivedAt = null,
+        pinnedAt = null,
+        taskPriority = 0,
+        dueDate = null,
     )
 
     /**

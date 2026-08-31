@@ -132,6 +132,45 @@ class MigrationChainTest {
         migrated.close()
     }
 
+    @Test
+    fun migration8To9AddsCleanupSnapshotMetadataColumns() {
+        migration.createDatabase(DB_NAME, 8).apply {
+            execSQL(
+                """
+                INSERT INTO cleanup_actions(id,essenceId,actionType,status,createdAt,undoneAt)
+                VALUES('action-1','essence-1','ARCHIVE','ACTIVE',100,NULL)
+                """.trimIndent(),
+            )
+            execSQL(
+                """
+                INSERT INTO cleanup_source_snapshots(
+                    actionId,entryId,title,transcript,rawTranscript,processingModel,kind,taskState,
+                    language,audioPath,durationMs,createdAt,updatedAt,archivedAt
+                ) VALUES('action-1','entry-1','Titel','Text','Roh','Parakeet','TASK','OPEN',
+                    'GERMAN','',10,100,200,NULL)
+                """.trimIndent(),
+            )
+            close()
+        }
+
+        val migrated = migration.runMigrationsAndValidate(
+            DB_NAME, 9, true, NoiceDatabase.MIGRATION_8_9,
+        )
+        migrated.query(
+            "SELECT pinnedAt, taskPriority, dueDate FROM cleanup_source_snapshots WHERE entryId='entry-1'",
+        ).use {
+            assertTrue(it.moveToFirst())
+            assertTrue(it.isNull(0))
+            assertTrue(it.isNull(1))
+            assertTrue(it.isNull(2))
+        }
+        migrated.query("PRAGMA integrity_check").use {
+            assertTrue(it.moveToFirst())
+            assertEquals("ok", it.getString(0))
+        }
+        migrated.close()
+    }
+
     /**
      * v1 manuell anlegen: `MigrationTestHelper.createDatabase` bräuchte eine
      * exportierte 1.json, die es nicht mehr gibt.

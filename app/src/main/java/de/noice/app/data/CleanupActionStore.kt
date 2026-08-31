@@ -54,7 +54,8 @@ class CleanupActionStore(
             "Undo snapshot is missing."
         }
         snapshots.forEach { snapshot ->
-            database.entryDao().update(snapshot.restore())
+            val current = database.entryDao().getById(snapshot.entryId)
+            database.entryDao().update(snapshot.restore(current))
         }
         dao.upsertCleanupAction(
             action.copy(status = "UNDONE", undoneAt = clock.nowMillis()),
@@ -77,9 +78,12 @@ class CleanupActionStore(
         createdAt = createdAt,
         updatedAt = updatedAt,
         archivedAt = archivedAt,
+        pinnedAt = pinnedAt,
+        taskPriority = taskPriority,
+        dueDate = dueDate,
     )
 
-    private fun CleanupSourceSnapshotEntity.restore() = EntryEntity(
+    private fun CleanupSourceSnapshotEntity.restore(current: EntryEntity?) = EntryEntity(
         id = entryId,
         title = title,
         transcript = transcript,
@@ -93,5 +97,8 @@ class CleanupActionStore(
         createdAt = createdAt,
         updatedAt = updatedAt,
         archivedAt = archivedAt,
+        pinnedAt = if (taskPriority == null) current?.pinnedAt else pinnedAt,
+        taskPriority = if (taskPriority == null) current?.taskPriority ?: 0 else taskPriority,
+        dueDate = if (taskPriority == null) current?.dueDate else dueDate,
     )
 }
