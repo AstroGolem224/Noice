@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Noice – kurze Anleitung für Aufnahme, Organisation, Suche und Backups.">
+  <title>Noice · Schnellstart</title>
+  <style>
+    :root {
+      --ink: #fff8ec; --sub: #d8ccba; --muted: #b9ab97;
+      --base: #171411; --panel: #211d18; --raised: #2b251e;
+      --line: #5a4b38; --sun: #ffd447; --mustard: #d6a52f;
+      --orange: #f59e3d; --coral: #f27a52; --on-sun: #291d08;
+      --max: 1180px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--base); color: var(--ink); font: 16px/1.58 ui-sans-serif, system-ui, sans-serif; }
+    a { color: inherit; }
+    .skip { position: absolute; left: -999px; top: 8px; background: var(--sun); color: var(--on-sun); padding: .65rem 1rem; border-radius: .7rem; font-weight: 800; }
+    .skip:focus { left: 8px; z-index: 5; }
+    header { border-bottom: 1px solid var(--line); background: rgba(23,20,17,.96); position: sticky; top: 0; z-index: 2; backdrop-filter: blur(16px); }
+    .bar { width: min(var(--max), calc(100% - 2.5rem)); margin: auto; min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .brand { text-decoration: none; font-weight: 900; letter-spacing: .12em; font-size: 1.05rem; }
+    .brand i { color: var(--sun); font-style: normal; }
+    .state { color: var(--sub); font-size: .85rem; border: 1px solid var(--line); border-radius: 999px; padding: .25rem .65rem; }
+    .state::before { content: '●'; color: var(--sun); margin-right: .35rem; }
+    .shell { width: min(var(--max), calc(100% - 2.5rem)); margin: 0 auto; display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 4.5rem; }
+    nav { position: sticky; top: 96px; height: max-content; padding: 2rem 0; }
+    nav p { color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .11em; margin: 0 0 .65rem; }
+    nav a { display: block; padding: .45rem .7rem; text-decoration: none; color: var(--sub); border-left: 2px solid transparent; }
+    nav a:hover, nav a:focus { color: var(--ink); border-color: var(--sun); outline: 0; }
+    main { padding: 4.4rem 0 5rem; min-width: 0; }
+    .eyebrow { color: var(--sun); text-transform: uppercase; font-weight: 800; letter-spacing: .12em; font-size: .78rem; }
+    h1, h2, h3 { line-height: 1.08; letter-spacing: -.035em; }
+    h1 { font-size: clamp(2.7rem, 6vw, 5.6rem); max-width: 900px; margin: .5rem 0 1.2rem; }
+    h2 { font-size: clamp(1.75rem, 3vw, 2.65rem); margin: 0 0 1rem; }
+    h3 { font-size: 1.12rem; margin: 0 0 .35rem; }
+    .lead { font-size: 1.18rem; max-width: 680px; color: var(--sub); margin: 0; }
+    .notice { display: grid; grid-template-columns: auto 1fr; gap: .85rem; margin: 2.5rem 0 4.5rem; padding: 1rem 1.1rem; background: var(--raised); border: 1px solid var(--line); border-radius: 1rem; color: var(--sub); }
+    .notice b { color: var(--sun); }
+    section { padding: 3.5rem 0; border-top: 1px solid var(--line); scroll-margin-top: 75px; }
+    .section-intro { max-width: 650px; color: var(--sub); margin: 0 0 1.7rem; }
+    .steps { display: grid; gap: .9rem; counter-reset: step; }
+    .step { counter-increment: step; display: grid; grid-template-columns: 2.4rem 1fr; gap: 1rem; padding: 1.15rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+    .step::before { content: counter(step, decimal-leading-zero); color: var(--sun); font-weight: 900; letter-spacing: .04em; font-size: .9rem; padding-top: .1rem; }
+    .step p { color: var(--sub); margin: .25rem 0 0; }
+    .screen-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+    figure { background: var(--panel); padding: .9rem; margin: 0; border: 1px solid var(--line); border-radius: 1.2rem; }
+    figure img { display: block; width: 100%; max-height: 690px; object-fit: contain; background: #171411; border-radius: .72rem; }
+    figcaption { color: var(--sub); font-size: .9rem; margin: .8rem .15rem .1rem; }
+    figcaption b { color: var(--ink); }
+    .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+    .card { padding: 1.35rem; background: var(--panel); border: 1px solid var(--line); border-radius: 1rem; }
+    .card p, .card li { color: var(--sub); }
+    .card ul { padding-left: 1.1rem; margin: .65rem 0 0; }
+    .card li + li { margin-top: .5rem; }
+    .tag { display: inline-block; font-size: .74rem; font-weight: 800; color: var(--on-sun); background: var(--sun); border-radius: .35rem; padding: .12rem .35rem; margin-bottom: .8rem; }
+    .backup { border-color: color-mix(in srgb, var(--sun) 55%, var(--line)); }
+    .rule { color: var(--sun); font-weight: 800; }
+    footer { color: var(--muted); padding-top: 2rem; font-size: .88rem; }
+    @media (max-width: 780px) { .shell { display: block; } nav { position: static; padding: 1.25rem 0 0; display: flex; overflow-x: auto; gap: .15rem; } nav p { display: none; } nav a { white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; } main { padding-top: 2.7rem; } .screen-grid, .two-col { grid-template-columns: 1fr; } .notice { margin-bottom: 2.7rem; } }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+    @media print { header, nav { display:none; } body { background:#fff; color:#171411; } .shell { display:block; width:auto; } main { padding:0; } section { break-inside: avoid; } .card,.step,figure,.notice { background:#fff; border-color:#777; } .lead,.section-intro,.card p,.card li,.step p,figcaption { color:#423a32; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#inhalt">Zum Inhalt</a>
+  <header><div class="bar"><a class="brand" href="#start">NO<i>ICE</i></a><span class="state">local-first</span></div></header>
+  <div class="shell">
+    <nav aria-label="Inhalt"><p>INHALT</p><a href="#start">Schnellstart</a><a href="#aufnehmen">Aufnehmen</a><a href="#ordnen">Ordnen</a><a href="#finden">Suchen &amp; bearbeiten</a><a href="#sichern">Sichern</a><a href="#datenschutz">Datenschutz</a><a href="#desktop">Desktop</a></nav>
+    <main id="inhalt">
+      <section id="start" style="border-top:0;padding-top:0">
+        <div class="eyebrow">Schnellstart · Android &amp; Desktop</div>
+        <h1>Gedanken festhalten. Ohne Cloud-Zwang.</h1>
+        <p class="lead">Noice wandelt Sprache fast live in privaten Text um. Du entscheidest, ob daraus eine Inbox-Idee, Notiz, Task oder ein Traum wird.</p>
+        <aside class="notice" aria-label="Wichtiger Hinweis"><b>01</b><span><b>Diese Anleitung nutzt echte App-Test-Screenshots.</b> Sie zeigen die Oberflächenzustände exakt; dein Text, Zeiten und die Modellbereitschaft können abweichen.</span></aside>
+        <div class="steps">
+          <article class="step"><div><h3>Modell prüfen</h3><p>Öffne <b>Einstellungen</b>. Für eine Aufnahme muss das lokale Parakeet-Sprachmodell bereit sein. Noice lädt es nicht automatisch herunter.</p></div></article>
+          <article class="step"><div><h3>Aufnahme starten</h3><p>Tippe unten auf <b>Aufnahme</b>. Erteile die Mikrofonberechtigung, wenn Android danach fragt.</p></div></article>
+          <article class="step"><div><h3>Stoppen und zuordnen</h3><p>Stoppe die Aufnahme. Der Text landet lokal in der Inbox und lässt sich als Notiz, Task oder Traum weiterführen.</p></div></article>
+        </div>
+      </section>
+
+      <section id="aufnehmen">
+        <div class="eyebrow">01 · Erfassen</div><h2>Eine Aufnahme steuern</h2>
+        <p class="section-intro">Während der Aufnahme siehst du oben den Offline-Status, das Sprachmodell und die gewählte Sprache. Die gelbe Linie beschreibt die erkannte Aufnahmequalität; der Text wächst im großen Transkriptfeld.</p>
+        <div class="screen-grid">
+          <figure><img src="assets/aufnahme-aktiv.png" alt="Noice während einer aktiven Offline-Aufnahme: Offline, Parakeet, Deutsch, Laufzeit 01:05, Qualitätsanzeige Gut, Live-Transkript, Pause- und Stopp-Tasten."><figcaption><b>Aktive Aufnahme.</b> Links pausieren, rechts endgültig stoppen. Das gelb markierte Segment ist der gerade erkannte Satz.</figcaption></figure>
+          <figure><img src="assets/aufnahme-pausiert.png" alt="Noice mit pausierter Aufnahme: Laufzeit 00:12, Hinweis Aufnahme pausiert und Zu leise, Transkript und Fortsetzen- sowie Stopp-Tasten."><figcaption><b>Pause.</b> Die aktive Sprechdauer stoppt. Mit ▶ fortsetzen oder mit ■ speichern und beenden.</figcaption></figure>
+        </div>
+        <div class="two-col" style="margin-top:1.25rem"><article class="card"><span class="tag">TIPP</span><h3>Bei „Zu leise“</h3><p>Sprich näher am Mikrofon oder reduziere Umgebungsgeräusche. Der Hinweis ist eine Qualitätsanzeige, keine automatische Textkorrektur.</p></article><article class="card"><span class="tag">WICHTIG</span><h3>Kein Audiarchiv</h3><p>Audio existiert nur für die Erkennung im Speicher. Nach dem Stoppen bleibt der Text – Noice speichert keine Audiodatei.</p></article></div>
+      </section>
+
+      <section id="ordnen">
+        <div class="eyebrow">02 · Organisieren</div><h2>Aus Gedanken wird eine Aufgabe</h2>
+        <p class="section-intro">Öffne einen Eintrag, bearbeite Titel und Text oder ordne ihn neu ein. Tasks können als erledigt markiert, angepinnt, im Systemkalender übergeben und exportiert werden.</p>
+        <div class="screen-grid"><figure><img src="assets/task-karte.png" alt="Noice Task-Karte mit Titel Milch und ..., Metadaten Deutsch und 23:13 sowie Schaltflächen für Kalender, Erledigt, Bearbeiten, Exportieren und Löschen."><figcaption><b>Task-Karte.</b> Die Symbole oben dienen für Kalender, Erledigt, Bearbeiten, Export und Löschen. Der Text darunter bleibt editierbar.</figcaption></figure><div class="steps"><article class="step"><div><h3>Typ wählen</h3><p>In der Inbox kannst du den Eintrag als <b>Notiz</b>, <b>Task</b> oder <b>Traum</b> weiterführen. Die Bereiche in der unteren Navigation zeigen die passenden Einträge.</p></div></article><article class="step"><div><h3>Task abschließen</h3><p>Tippe auf das Häkchen. Ein Task kann offen oder erledigt sein; Noice erstellt dabei keine Erinnerungsbenachrichtigung.</p></div></article><article class="step"><div><h3>Löschen mit Rückweg</h3><p>Nach dem Löschen erscheint ein zehnsekündiges Rückgängig-Fenster. Erst danach wird der Eintrag endgültig entfernt.</p></div></article></div></div>
+      </section>
+
+      <section id="finden">
+        <div class="eyebrow">03 · Wiederfinden</div><h2>Suchen, filtern, bearbeiten</h2>
+        <div class="two-col"><article class="card"><h3>Lokale Suche</h3><p>Nutze den Bereich <b>Suche</b> in der unteren Navigation. Textsuche und Typfilter arbeiten lokal. Ist EmbeddingGemma verfügbar, ergänzt semantische Suche die normale Textsuche; ohne Modell bleibt die lexikalische Suche ehrlich aktiv.</p></article><article class="card"><h3>Datum &amp; Archiv</h3><p>Einträge sind nach lokalen Tagen gruppiert, neueste zuerst. Ältere Tage kannst du einklappen. Archivierte Einträge erscheinen im <b>Archiv</b> und lassen sich wiederherstellen.</p></article><article class="card"><h3>Text weitergeben</h3><p>Nutze Export für Markdown oder Klartext. Geteilte Klartexte aus anderen Apps können umgekehrt als vorbefüllter Inbox-Entwurf in Noice landen.</p></article><article class="card"><h3>Lokale KI</h3><p>Zusammenfassungen, nächste Schritte und Strukturen bleiben getrennte, nachvollziehbare Inhalte. Sie überschreiben weder deinen bearbeiteten Text noch das Rohtranskript.</p></article></div>
+      </section>
+
+      <section id="sichern">
+        <div class="eyebrow">04 · Backup</div><h2>Deine Daten bewusst sichern</h2>
+        <article class="card backup"><h3>Offline-Backup als ZIP</h3><p>Öffne <b>Einstellungen → Offline-Datensicherung</b> oder nutze das Upload-Symbol in der oberen App-Leiste. Exportiert wird ein versioniertes ZIP mit Manifest und Prüfsummen.</p><ul><li><b>Export:</b> Speicherort wählen und die ZIP-Datei sicher ablegen.</li><li><b>Import:</b> Noice prüft das Archiv zuerst und zeigt eine Restore-Vorschau.</li><li><b>Zusammenführen:</b> Bestehende und gesicherte Daten kombinieren.</li><li><b>Ersetzen:</b> Bestehende Daten erst nach klarer Bestätigung durch die Sicherung ersetzen.</li></ul><p class="rule">Ein ungültiges Backup verändert keine vorhandenen Daten.</p></article>
+      </section>
+
+      <section id="datenschutz">
+        <div class="eyebrow">05 · Privat bleiben</div><h2>Was das Gerät verlässt – und was nicht</h2>
+        <div class="two-col"><article class="card"><h3>Standard: vollständig lokal</h3><p>Sprache wird mit Parakeet auf dem Gerät verarbeitet. Noice verwendet keinen automatischen Cloud-Fallback und speichert keine Audioaufnahme dauerhaft.</p></article><article class="card"><h3>Cloud-AI ist Opt-in</h3><p>Einzelne Gesprächsbeiträge können nach ausdrücklicher Auswahl an einen selbst konfigurierten Anbieter gehen. Vorher zeigt Noice, welche Inhalte gesendet würden. API-Schlüssel sind nicht Teil von Backups.</p></article></div>
+      </section>
+
+      <section id="desktop">
+        <div class="eyebrow">06 · Desktop-Begleiter</div><h2>Am Rechner weiterlesen</h2>
+        <p class="section-intro">Die Linux-Desktop-App ist ein lokaler Begleiter: Sie liest einen Room-Datenbanksnapshot über USB-ADB oder ADB-over-WLAN/Tailscale und zeigt denselben Text in einer großformatigen Ansicht.</p>
+        <div class="two-col"><article class="card"><h3>Verbinden</h3><p>Für USB muss USB-Debugging aktiv sein. Für WLAN wird das entsperrte Telefon einmal per USB eingerichtet; danach kann die Desktop-App die gespeicherte Adresse wiederverwenden.</p></article><article class="card"><h3>Mini-Overlay</h3><p>Das optionale Mini-Overlay bleibt über anderen Fenstern, bietet Suche und Kopieren. Ein Doppelklick auf einen Eintrag öffnet ihn im Hauptfenster.</p></article></div>
+      </section>
+      <footer>Stand: 31. August 2026 · Noice arbeitet local-first. Bei kritischen Daten immer ein geprüftes Offline-Backup aufbewahren.</footer>
+    </main>
+  </div>
+</body>
+</html>
